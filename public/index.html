@@ -630,18 +630,13 @@
                 return;
             }
 
-            if (!apiBaseUrl) {
-                showFeedback('لم يتم ضبط رابط Railway بعد. يرجى إضافة رابط السيرفر من أيقونة الترس في الأعلى.', 'warn');
-                return;
-            }
-
             const btn = document.getElementById('calcBtn');
             const originalHtml = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحساب...';
 
             try {
-                const res = await fetch(`${apiBaseUrl}/api/calculate`, {
+                const res = await fetch('/api/calculate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url })
