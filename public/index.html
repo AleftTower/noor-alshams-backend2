@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noor Al-Shams | حاسبة سلة شي إن</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg-deep: #0b0718;
+            --bg-mid: #1c103b;
+            --bg-glow: #3b1d6e;
+            --frost: rgba(255, 255, 255, 0.12);
+            --frost-border: rgba(226, 212, 255, 0.26);
+        }
+
+        body {
+            font-family: 'Tajawal', 'Cairo', sans-serif;
+            min-height: 100vh;
+            color: #f8f5ff;
+            background:
+                radial-gradient(circle at 15% 12%, rgba(168, 85, 247, 0.28), transparent 42%),
+                radial-gradient(circle at 85% 18%, rgba(56, 189, 248, 0.18), transparent 40%),
+                radial-gradient(circle at 50% 85%, rgba(126, 34, 206, 0.35), transparent 55%),
+                linear-gradient(160deg, #090614 0%, #160d2e 48%, #241347 100%);
+            overflow-x: hidden;
+        }
+
+        /* Subtle Christmas Aurora Orbs */
+        .aurora-orb {
+            position: fixed;
+            border-radius: 999px;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Snowflakes Canvas */
+        #snowCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* iOS Liquid Glass Surfaces */
+        .liquid-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+            backdrop-filter: blur(22px) saturate(160%);
+            -webkit-backdrop-filter: blur(22px) saturate(160%);
+            border: 1px solid var(--frost-border);
+            box-shadow:
+                0 18px 45px rgba(5, 2, 16, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 0.32);
+        }
+
+        .liquid-btn {
+            position: relative;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(192, 132, 252, 0.14));
+            backdrop-filter: blur(16px) saturate(175%);
+            -webkit-backdrop-filter: blur(16px) saturate(175%);
+            border: 1px solid rgba(255, 255, 255, 0.38);
+            box-shadow:
+                0 8px 24px rgba(13, 5, 34, 0.35),
+                inset 0 1px 1px rgba(255, 255, 255, 0.55);
+            transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .liquid-btn:hover {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(192, 132, 252, 0.24));
+            box-shadow:
+                0 12px 28px rgba(168, 85, 247, 0.28),
+                inset 0 1px 1px rgba(255, 255, 255, 0.72);
+        }
+
+        .liquid-btn:active {
+            transform: scale(0.97);
+        }
+
+        .liquid-primary {
+            background: linear-gradient(135deg, rgba(192, 132, 252, 0.78), rgba(129, 140, 248, 0.72), rgba(56, 189, 248, 0.55));
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            box-shadow:
+                0 12px 30px rgba(139, 92, 246, 0.42),
+                inset 0 1px 1px rgba(255, 255, 255, 0.65);
+        }
+
+        .liquid-input {
+            background: rgba(15, 9, 32, 0.52);
+            border: 1px solid rgba(226, 212, 255, 0.24);
+            color: #fff;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .liquid-input::placeholder {
+            color: rgba(226, 212, 255, 0.52);
+        }
+
+        .liquid-input:focus {
+            outline: none;
+            border-color: rgba(216, 180, 254, 0.85);
+            box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25);
+        }
+
+        /* Accordion */
+        .faq-body {
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: max-height 0.32s ease, opacity 0.3s ease;
+        }
+        .faq-item.open .faq-body {
+            max-height: 260px;
+            opacity: 1;
+        }
+        .faq-item.open .faq-chevron {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body class="relative selection:bg-fuchsia-500/40 selection:text-white">
+    <!-- Subtle Aurora Background Orbs -->
+    <div class="aurora-orb w-80 h-80 bg-purple-600/25 -top-20 -right-20"></div>
+    <div class="aurora-orb w-96 h-96 bg-sky-500/15 top-1/3 -left-28"></div>
+    <div class="aurora-orb w-72 h-72 bg-fuchsia-500/20 bottom-10 right-1/4"></div>
+
+    <!-- Animated Snowflakes Canvas -->
+    <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+    <div class="relative z-10">
+        <!-- Header -->
+        <header class="sticky top-0 z-40 liquid-card border-x-0 border-t-0">
+            <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <!-- Brand + Circular Avatar -->
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Swap STORE_AVATAR_URL in JS or replace src below with an external hosted URL if desired -->
+                    <img id="storeAvatar" alt="Noor Al-Shams Avatar"
+                        class="w-12 h-12 rounded-full object-cover ring-2 ring-purple-300/70 shadow-lg shadow-purple-950/60 shrink-0 bg-purple-950">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white truncate">Noor Al-Shams</h1>
+                            <span class="text-amber-300 text-xs" title="Winter Edition">❄️</span>
+                        </div>
+                        <p class="text-xs text-purple-200/80 truncate">حاسبة سلة شي إن • @noor.store99</p>
+                    </div>
+                </div>
+
+                <!-- Liquid Glass Header Actions -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="openModal('installModal')" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
+                        <i class="fa-solid fa-mobile-screen-button text-purple-200"></i>
+                        <span class="hidden sm:inline">تثبيت كتطبيق</span>
+                    </button>
+                    <button type="button" onclick="openModal('settingsModal')" title="إعدادات السيرفر وسعر الصرف" class="liquid-btn w-10 h-10 rounded-2xl text-purple-100 flex items-center justify-center">
+                        <i class="fa-solid fa-gear text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+            <!-- Hero & Cart Calculator -->
+            <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-5">
+                <div class="text-center space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
+                        <i class="fa-regular fa-snowflake text-sky-300"></i>
+                        عروض الكرسمس المباشرة • بدون كوبونات أو نقاط
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-white">شكد سعر سلتي؟</h2>
+                    <p class="text-xs sm:text-sm text-purple-100/80 max-w-lg mx-auto leading-relaxed">
+                        الصقي رابط مشاركة السلة من تطبيق SHEIN لحساب السعر النهائي بعد عروض الموقع المباشرة (بدون كوبونات، نقاط، أو خصم شي إن كلوب).
+                    </p>
+
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/60 border border-purple-300/25 text-xs font-bold text-purple-100">
+                            <i class="fa-solid fa-coins text-amber-300"></i>
+                            سعر الصرف: <strong id="rateBadge" class="text-white">1,500</strong> د.ع
+                        </span>
+                        <span id="backendStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-300/30 text-xs font-bold text-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            سيرفر Railway جاهز
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Share Link Input + Paste + Calculate -->
+                <div class="space-y-2.5">
+                    <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <div class="relative flex-1">
+                            <input id="cartUrlInput" type="url" dir="ltr" placeholder="https://api-shein.shein.com/..."
+                                class="liquid-input w-full px-4 py-3.5 rounded-2xl text-sm text-left">
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="pasteCartLink()" class="liquid-btn px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-1.5 flex-1 sm:flex-initial">
+                                <i class="fa-regular fa-paste"></i>
+                                لصق
+                            </button>
+                            <button type="button" id="calcBtn" onclick="calculateCart()" class="liquid-primary liquid-btn px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold text-white flex items-center justify-center gap-2 flex-1 sm:flex-initial whitespace-nowrap">
+                                <i class="fa-solid fa-calculator"></i>
+                                احسب السعر
+                            </button>
+                        </div>
+                    </div>
+                    <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
+                </div>
+
+                <!-- Cart Contents List (Displayed after reading SHEIN share link) -->
+                <div id="cartItemsSection" class="hidden pt-4 border-t border-purple-200/15 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-bag-shopping text-purple-300"></i>
+                                محتويات السلة
+                                <span id="cartSectionCount" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/30 text-[11px] font-bold text-purple-100">0</span>
+                            </h3>
+                            <p class="text-[11px] text-purple-200/75 mt-0.5">
+                                الأسعار تشمل عروض الموقع المباشرة فقط (بدون كوبونات، نقاط، أو خصم شي إن كلوب).
+                            </p>
+                        </div>
+                        <button type="button" onclick="resetCart()" class="liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-purple-100 flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate-right text-[11px]"></i>
+                            سلة جديدة
+                        </button>
+                    </div>
+                    <div id="cartItemsContainer" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Live Total Box -->
+                <div class="liquid-card rounded-2xl p-4 sm:p-5 bg-purple-950/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs text-purple-200/80 font-bold">المجموع الكلي (شامل توصيل المحافظات 5,000 د.ع)</p>
+                        <div class="flex items-baseline gap-2 mt-0.5">
+                            <span id="grandTotalIqd" class="text-3xl sm:text-4xl font-extrabold text-white">0</span>
+                            <span class="text-sm font-bold text-purple-200">د.ع</span>
+                        </div>
+                    </div>
+                    <div class="text-xs text-purple-100/90 space-y-1 sm:text-left">
+                        <div>سعر السلة بالدولار: <strong id="subtotalUsd" class="text-sky-300">$0.00</strong></div>
+                        <div>عدد القطع: <strong id="itemCountText" class="text-white">0</strong> • التوصيل: <strong class="text-purple-200">5,000 د.ع</strong></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Trust & Info Highlights -->
+            <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1.5">
+                    <i class="fa-solid fa-truck-fast text-sky-300 text-lg"></i>
+                    <p class="text-xs font-extrabold text-white">الشحن مجاني بالكامل</p>
+                    <p class="text-[11px] text-purple-200/75">بدون عمولات إضافية</p>
+                </div>
+                <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1.5">
+                    <i class="fa-solid fa-location-dot text-fuchsia-300 text-lg"></i>
+                    <p class="text-xs font-extrabold text-white">توصيل المحافظات 5 آلاف</p>
+                    <p class="text-[11px] text-purple-200/75">لكافة محافظات العراق</p>
+                </div>
+                <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1.5">
+                    <i class="fa-regular fa-clock text-amber-300 text-lg"></i>
+                    <p class="text-xs font-extrabold text-white">مدة الشحن 15 - 25 يوم</p>
+                    <p class="text-[11px] text-purple-200/75">تتبع مستمر للطلب</p>
+                </div>
+                <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1.5">
+                    <i class="fa-solid fa-shield-check text-emerald-300 text-lg"></i>
+                    <p class="text-xs font-extrabold text-white">لا نحتاج حسابك</p>
+                    <p class="text-[11px] text-purple-200/75">ولا كلمة المرور</p>
+                </div>
+            </section>
+
+            <!-- Delivery Details & WhatsApp Order Form -->
+            <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-5">
+                <div class="flex items-center gap-2.5 border-b border-purple-200/15 pb-3">
+                    <div class="w-10 h-10 rounded-2xl liquid-btn flex items-center justify-center text-purple-200">
+                        <i class="fa-solid fa-box-open"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">معلومات التوصيل وتثبيت الطلب</h2>
+                        <p class="text-xs text-purple-200/75">أرسلي تفاصيلج مباشرة إلى واتساب Noor Al-Shams</p>
+                    </div>
+                </div>
+
+                <form id="deliveryForm" onsubmit="sendWhatsAppOrder(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">الاسم الكامل *</label>
+                            <input id="fullName" type="text" required placeholder="مثال: نور الهدى" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">يوزر انستغرام (اختياري)</label>
+                            <input id="instaUser" type="text" dir="ltr" placeholder="@username" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">رقم الهاتف *</label>
+                            <input id="phoneMain" type="tel" required dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">رقم هاتف احتياطي (اختياري)</label>
+                            <input id="phoneBackup" type="tel" dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">المحافظة *</label>
+                            <select id="governorate" required class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                                <option value="النجف" selected class="bg-slate-900">النجف</option>
+                                <option value="بغداد" class="bg-slate-900">بغداد</option>
+                                <option value="كربلاء" class="bg-slate-900">كربلاء</option>
+                                <option value="بابل" class="bg-slate-900">بابل</option>
+                                <option value="البصرة" class="bg-slate-900">البصرة</option>
+                                <option value="الديوانية" class="bg-slate-900">الديوانية</option>
+                                <option value="المثنى" class="bg-slate-900">المثنى</option>
+                                <option value="ذي قار" class="bg-slate-900">ذي قار</option>
+                                <option value="ميسان" class="bg-slate-900">ميسان</option>
+                                <option value="واسط" class="bg-slate-900">واسط</option>
+                                <option value="الأنبار" class="bg-slate-900">الأنبار</option>
+                                <option value="ديالى" class="bg-slate-900">ديالى</option>
+                                <option value="صلاح الدين" class="bg-slate-900">صلاح الدين</option>
+                                <option value="نينوى" class="bg-slate-900">نينوى</option>
+                                <option value="كركوك" class="bg-slate-900">كركوك</option>
+                                <option value="أربيل" class="bg-slate-900">أربيل</option>
+                                <option value="السليمانية" class="bg-slate-900">السليمانية</option>
+                                <option value="دهوك" class="bg-slate-900">دهوك</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">المنطقة *</label>
+                            <input id="area" type="text" required placeholder="مثال: حي الأمير" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">أقرب نقطة دالة (اختياري)</label>
+                            <input id="landmark" type="text" placeholder="قرب مدرسة / جامع / ساحة" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-100 mb-1">ملاحظة إضافية (اختياري)</label>
+                            <input id="notes" type="text" placeholder="قياس، لون، أو توقيت مناسب" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="liquid-btn w-full py-4 rounded-2xl bg-gradient-to-l from-emerald-500/80 to-teal-500/75 text-white font-extrabold text-base flex items-center justify-center gap-2.5">
+                        <i class="fa-brands fa-whatsapp text-2xl"></i>
+                        تثبيت الطلب عبر واتساب
+                    </button>
+                </form>
+            </section>
+
+            <!-- Community Links -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a href="https://whatsapp.com/channel/Noor90s" target="_blank" rel="noopener noreferrer" class="liquid-card liquid-btn rounded-2xl p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-500/25 border border-emerald-300/35 flex items-center justify-center text-emerald-300 text-xl">
+                            <i class="fa-brands fa-whatsapp"></i>
+                        </div>
+                        <div>
+                            <p class="font-extrabold text-sm text-white">قناة الواتساب</p>
+                            <p class="text-xs text-purple-200/80" dir="ltr">Noor90s</p>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-left text-purple-200 text-sm"></i>
+                </a>
+
+                <a href="https://instagram.com/noor.store99" target="_blank" rel="noopener noreferrer" class="liquid-card liquid-btn rounded-2xl p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-fuchsia-500/25 border border-fuchsia-300/35 flex items-center justify-center text-fuchsia-200 text-xl">
+                            <i class="fa-brands fa-instagram"></i>
+                        </div>
+                        <div>
+                            <p class="font-extrabold text-sm text-white">صفحة الانستغرام</p>
+                            <p class="text-xs text-purple-200/80" dir="ltr">noor.store99</p>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-arrow-up-left text-purple-200 text-sm"></i>
+                </a>
+            </section>
+
+            <!-- FAQ Accordion -->
+            <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-4">
+                <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i class="fa-regular fa-circle-question text-purple-300"></i>
+                    الأسئلة المتكررة
+                </h2>
+
+                <div class="space-y-2.5">
+                    <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                        <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                            <span>شلون أشارك سلتي من شي إن؟</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                        </button>
+                        <div class="faq-body">
+                            <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                افتحي سلتج داخل تطبيق SHEIN واضغطي على أيقونة المشاركة ثم «نسخ الرابط»، وبعدها الصقيه في خانة الحاسبة واضغطي «احسب السعر».
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                        <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                            <span>الشحن وتوصيل المحافظات 5 آلاف؟</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                        </button>
+                        <div class="faq-body">
+                            <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                نعم، الشحن الدولي من شي إن مجاني بالكامل بدون عمولات إضافية، وأجور التوصيل الداخلي للمحافظات 5,000 د.ع فقط.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                        <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                            <span>مدة الشحن من 15 إلى 25 يوم؟</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                        </button>
+                        <div class="faq-body">
+                            <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                تتراوح مدة وصول الطلبات عادةً بين 15 إلى 25 يوماً من تاريخ تثبيت الطلب، وقد تختلف قليلاً في مواسم الذروة أو العطل.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                        <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                            <span>أحتاج حسابي أو كلمة المرور؟</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                        </button>
+                        <div class="faq-body">
+                            <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                أبداً، لا نحتاج حسابك في SHEIN ولا كلمة المرور نهائياً؛ رابط مشاركة السلة يكفي للحساب والتثبيت.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                        <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                            <span>ليش السعر يتغير؟</span>
+                            <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                        </button>
+                        <div class="faq-body">
+                            <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                الأسعار تعتمد على عروض الموقع المباشرة وقت التسعير (بدون كوبونات، نقاط، أو خصم شي إن كلوب) وتكون صالحة لحظة تثبيت الطلب.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Footer -->
+            <footer class="text-center text-xs text-purple-200/65 pb-6 space-y-1">
+                <p class="font-bold text-purple-100">Noor Al-Shams • متجر مستقل للوساطة والشحن من شي إن</p>
+                <p>غير تابع رسمياً لشركة SHEIN • الأسعار قابلة للتغير حسب عروض الموقع وقت التثبيت.</p>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-md p-4">
+        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
+                <h3 class="font-extrabold text-white">إعدادات المتجر والسيرفر</h3>
+                <button type="button" onclick="closeModal('settingsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-purple-100 mb-1">رابط Railway Backend (بدون سلاش بالنهاية)</label>
+                    <input id="apiUrlInput" type="url" dir="ltr" placeholder="https://your-app.up.railway.app" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-xs text-left">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-purple-100 mb-1">سعر الصرف (د.ع)</label>
+                        <input id="rateInput" type="number" min="1000" step="10" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-purple-100 mb-1">رقم واتساب الطلبات</label>
+                        <input id="waNumberInput" type="text" dir="ltr" placeholder="9647xxxxxxxxx" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-sm text-left">
+                    </div>
+                </div>
+            </div>
+            <button type="button" onclick="saveSettings()" class="liquid-primary liquid-btn w-full py-3 rounded-2xl text-sm font-extrabold text-white">
+                حفظ الإعدادات
+            </button>
+        </div>
+    </div>
+
+    <!-- Install Shortcut Modal -->
+    <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-md p-4">
+        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
+                <h3 class="font-extrabold text-white">تثبيت Noor Al-Shams كتطبيق</h3>
+                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-purple-100/90 leading-relaxed">
+                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
+                    <p class="font-extrabold text-white mb-1"><i class="fa-brands fa-apple ml-1"></i> آيفون (Safari):</p>
+                    <p>اضغطي على زر المشاركة <strong>Share</strong> ثم اختاري <strong>Add to Home Screen</strong> (إضافة إلى الشاشة الرئيسية).</p>
+                </div>
+                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
+                    <p class="font-extrabold text-white mb-1"><i class="fa-brands fa-android ml-1 text-emerald-300"></i> أندرويد (Chrome):</p>
+                    <p>افتحي القائمة <strong>Menu (⋮)</strong> ثم اختاري <strong>Add to Home screen</strong> أو <strong>Install app</strong>.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-full py-2.5 rounded-2xl text-sm font-bold text-white">
+                تم
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Optional external URL override for the store avatar:
+        const STORE_AVATAR_URL = '';
+        const DELIVERY_FEE_IQD = 5000;
+
+        // Embedded SVG data URL representing the user's golden-haired girl with sunflower & blue butterfly accent
+        const EMBEDDED_AVATAR_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+                <defs>
+                    <radialGradient id="bg" cx="50%" cy="35%" r="65%">
+                        <stop offset="0%" stop-color="#3b2667"/>
+                        <stop offset="100%" stop-color="#140c29"/>
+                    </radialGradient>
+                    <linearGradient id="hair" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#f7df9c"/>
+                        <stop offset="55%" stop-color="#d8a24a"/>
+                        <stop offset="100%" stop-color="#8b5a1e"/>
+                    </linearGradient>
+                    <linearGradient id="bf" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#60a5fa"/>
+                        <stop offset="100%" stop-color="#1d4ed8"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="120" cy="120" r="120" fill="url(#bg)"/>
+                <path d="M52 132c0-48 28-88 68-88s68 40 68 88c0 34 12 58 18 76H34c6-18 18-42 18-76z" fill="url(#hair)"/>
+                <ellipse cx="120" cy="126" rx="44" ry="54" fill="#f3c5a8"/>
+                <path d="M76 92c14-24 44-32 76-20 12 5 22 14 28 24-12-12-30-16-54-12-22 4-38 14-50 8z" fill="url(#hair)"/>
+                <ellipse cx="101" cy="121" rx="9" ry="5.5" fill="#fff"/>
+                <circle cx="101" cy="121" r="4.2" fill="#64748b"/>
+                <ellipse cx="139" cy="121" rx="9" ry="5.5" fill="#fff"/>
+                <circle cx="139" cy="121" r="4.2" fill="#64748b"/>
+                <path d="M90 114q11-7 22 0M128 114q11-7 22 0" stroke="#4a2e1b" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <path d="M106 154q14 9 28 0" stroke="#be123c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+                <path d="M106 154q14-4 28 0q-14 14-28 0z" fill="#e11d48"/>
+                <!-- Blue butterfly accent near eye -->
+                <path d="M102 124 C86 105, 72 114, 86 128 C72 138, 88 150, 102 132 Z" fill="url(#bf)" stroke="#dbeafe" stroke-width="1.5"/>
+                <!-- Sunflower accent -->
+                <g transform="translate(174,64)">
+                    <circle r="22" fill="#facc15"/>
+                    <circle r="10" fill="#78350f"/>
+                    <circle cx="0" cy="-24" r="6" fill="#fde047"/>
+                    <circle cx="22" cy="-8" r="6" fill="#fde047"/>
+                    <circle cx="14" cy="20" r="6" fill="#fde047"/>
+                    <circle cx="-14" cy="20" r="6" fill="#fde047"/>
+                    <circle cx="-22" cy="-8" r="6" fill="#fde047"/>
+                </g>
+            </svg>
+        `)}`;
+
+        // State
+        let exchangeRate = Number(localStorage.getItem('noor_xmas_rate')) || 1500;
+        let apiBaseUrl = (localStorage.getItem('noor_xmas_api') || '').replace(/\/+$/, '');
+        let storeWa = (localStorage.getItem('noor_xmas_wa') || '9647800000000').replace(/\D/g, '');
+        let cartItems = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const avatarEl = document.getElementById('storeAvatar');
+            avatarEl.src = STORE_AVATAR_URL || EMBEDDED_AVATAR_SVG;
+            avatarEl.onerror = () => { avatarEl.src = EMBEDDED_AVATAR_SVG; };
+
+            syncSettingsInputs();
+            updateStatusBadge();
+            renderCart();
+            startSnowfall();
+            registerDynamicManifest();
+        });
+
+        function syncSettingsInputs() {
+            document.getElementById('rateBadge').textContent = exchangeRate.toLocaleString('en-US');
+            document.getElementById('apiUrlInput').value = apiBaseUrl;
+            document.getElementById('rateInput').value = exchangeRate;
+            document.getElementById('waNumberInput').value = storeWa;
+        }
+
+        function updateStatusBadge() {
+            const badge = document.getElementById('backendStatusBadge');
+            if (apiBaseUrl) {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/35 text-xs font-bold text-emerald-200';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-300"></span> سيرفر Railway متصل';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/65 border border-purple-300/25 text-xs font-bold text-purple-200';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-300"></span> أضيفي رابط سيرفر Railway من الإعدادات';
+            }
+        }
+
+        async function pasteCartLink() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    document.getElementById('cartUrlInput').value = text.trim();
+                    showFeedback('تم لصق رابط السلة.', 'info');
+                }
+            } catch (_) {
+                showFeedback('اضغطي مطولاً داخل الحقل للصق الرابط يدوياً.', 'info');
+            }
+        }
+
+        async function calculateCart() {
+            const url = document.getElementById('cartUrlInput').value.trim();
+            if (!url) {
+                showFeedback('لطفاً الصقي رابط مشاركة سلة شي إن أولاً.', 'warn');
+                return;
+            }
+
+            if (!apiBaseUrl) {
+                showFeedback('لم يتم ضبط رابط Railway بعد. يرجى إضافة رابط السيرفر من أيقونة الترس في الأعلى.', 'warn');
+                return;
+            }
+
+            const btn = document.getElementById('calcBtn');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحساب...';
+
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/calculate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json();
+
+                if (!res.ok || !data.success || !Array.isArray(data.items) || data.items.length === 0) {
+                    throw new Error(data.error || 'تعذر قراءة السلة تلقائياً.');
+                }
+
+                if (data.exchangeRate) {
+                    exchangeRate = Number(data.exchangeRate);
+                    localStorage.setItem('noor_xmas_rate', exchangeRate);
+                    syncSettingsInputs();
+                }
+
+                cartItems = data.items.map((item, idx) => ({
+                    id: item.id || `${Date.now()}-${idx}`,
+                    name: item.name || `قطعة #${idx + 1}`,
+                    priceUsd: Number(item.priceUsd) || 0,
+                    qty: Math.max(1, Number(item.quantity) || 1),
+                    image: item.image || ''
+                }));
+
+                renderCart();
+                showFeedback('تم حساب السلة بنجاح حسب عروض الموقع المباشرة (بدون كوبونات أو نقاط أو شي إن كلوب).', 'ok');
+            } catch (err) {
+                showFeedback(`${err.message}`, 'warn');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        function resetCart() {
+            cartItems = [];
+            document.getElementById('cartUrlInput').value = '';
+            document.getElementById('calcFeedback').classList.add('hidden');
+            renderCart();
+        }
+
+        function changeQty(id, delta) {
+            const item = cartItems.find(i => i.id === id);
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty <= 0) {
+                cartItems = cartItems.filter(i => i.id !== id);
+            }
+            renderCart();
+        }
+
+        function removeItem(id) {
+            cartItems = cartItems.filter(i => i.id !== id);
+            renderCart();
+        }
+
+        function renderCart() {
+            const section = document.getElementById('cartItemsSection');
+            const container = document.getElementById('cartItemsContainer');
+            const countBadge = document.getElementById('cartSectionCount');
+            const fallbackThumb = 'https://placehold.co/96x96/241347/e9d5ff?text=SHEIN';
+
+            if (cartItems.length === 0) {
+                section.classList.add('hidden');
+                container.innerHTML = '';
+            } else {
+                section.classList.remove('hidden');
+                container.innerHTML = cartItems.map(item => {
+                    const unitIqd = Math.round(item.priceUsd * exchangeRate);
+                    const lineIqd = Math.round(item.priceUsd * item.qty * exchangeRate);
+                    const imgSrc = item.image ? escapeHtml(item.image) : fallbackThumb;
+                    return `
+                        <div class="flex items-center justify-between gap-3 rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3">
+                            <div class="flex items-center gap-3 min-w-0 flex-1">
+                                <img src="${imgSrc}" alt="${escapeHtml(item.name)}"
+                                    onerror="this.onerror=null;this.src='${fallbackThumb}';"
+                                    class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover shrink-0 border border-purple-200/25 bg-purple-950/70">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">${escapeHtml(item.name)}</p>
+                                    <p class="text-[11px] sm:text-xs text-purple-200/80 mt-1">
+                                        سعر القطعة: <strong class="text-purple-100">$${item.priceUsd.toFixed(2)}</strong>
+                                        (${unitIqd.toLocaleString('en-US')} د.ع)
+                                    </p>
+                                    <p class="text-[11px] sm:text-xs text-sky-300 font-bold mt-0.5">
+                                        المجموع: ${lineIqd.toLocaleString('en-US')} د.ع
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="changeQty('${item.id}', -1)" title="تقليل الكمية" class="liquid-btn w-8 h-8 rounded-xl text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <span class="w-6 text-center text-xs font-extrabold text-white">${item.qty}</span>
+                                <button type="button" onclick="changeQty('${item.id}', 1)" title="زيادة الكمية" class="liquid-btn w-8 h-8 rounded-xl text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                                <button type="button" onclick="removeItem('${item.id}')" title="حذف القطعة" class="liquid-btn w-8 h-8 rounded-xl text-rose-300 flex items-center justify-center">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const subtotalUsd = cartItems.reduce((sum, i) => sum + i.priceUsd * i.qty, 0);
+            const itemCount = cartItems.reduce((sum, i) => sum + i.qty, 0);
+            const grandTotalIqd = cartItems.length > 0 ? Math.round(subtotalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0;
+
+            countBadge.textContent = itemCount;
+            document.getElementById('subtotalUsd').textContent = `$${subtotalUsd.toFixed(2)}`;
+            document.getElementById('itemCountText').textContent = itemCount;
+            document.getElementById('grandTotalIqd').textContent = grandTotalIqd.toLocaleString('en-US');
+        }
+
+        function sendWhatsAppOrder(e) {
+            e.preventDefault();
+            const link = document.getElementById('cartUrlInput').value.trim();
+            const subtotalUsd = cartItems.reduce((sum, i) => sum + i.priceUsd * i.qty, 0);
+            const grandTotalIqd = cartItems.length > 0 ? Math.round(subtotalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0;
+
+            const name = document.getElementById('fullName').value.trim();
+            const insta = document.getElementById('instaUser').value.trim();
+            const phone1 = document.getElementById('phoneMain').value.trim();
+            const phone2 = document.getElementById('phoneBackup').value.trim();
+            const gov = document.getElementById('governorate').value;
+            const area = document.getElementById('area').value.trim();
+            const landmark = document.getElementById('landmark').value.trim();
+            const notes = document.getElementById('notes').value.trim();
+
+            let text = `❄️ طلب جديد — Noor Al-Shams\n`;
+            text += `━━━━━━━━━━━━━━\n`;
+            if (link) text += `🔗 رابط السلة:\n${link}\n\n`;
+            if (cartItems.length > 0) {
+                text += `🛍️ القطع:\n`;
+                cartItems.forEach((i, idx) => {
+                    text += `${idx + 1}. ${i.name} ($${i.priceUsd.toFixed(2)} × ${i.qty})\n`;
+                });
+                text += `\n`;
+                text += `💵 مجموع السلة: $${subtotalUsd.toFixed(2)}\n`;
+                text += `🚚 توصيل المحافظات: ${DELIVERY_FEE_IQD.toLocaleString('en-US')} د.ع\n`;
+                text += `💰 الإجمالي التقريبي: ${grandTotalIqd.toLocaleString('en-US')} د.ع\n`;
+                text += `━━━━━━━━━━━━━━\n`;
+            }
+            text += `📍 معلومات التوصيل:\n`;
+            text += `• الاسم: ${name}\n`;
+            text += `• الهاتف: ${phone1}\n`;
+            if (phone2) text += `• الاحتياطي: ${phone2}\n`;
+            if (insta) text += `• انستغرام: ${insta}\n`;
+            text += `• المحافظة: ${gov}\n`;
+            text += `• المنطقة: ${area}\n`;
+            if (landmark) text += `• أقرب نقطة دالة: ${landmark}\n`;
+            if (notes) text += `• ملاحظة: ${notes}\n`;
+
+            const targetPhone = storeWa || '9647800000000';
+            window.open(`https://wa.me/${targetPhone}?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        function saveSettings() {
+            const rawApi = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
+            const rawRate = Number(document.getElementById('rateInput').value);
+            const rawWa = document.getElementById('waNumberInput').value.replace(/\D/g, '');
+
+            if (rawRate >= 1000) exchangeRate = rawRate;
+            apiBaseUrl = rawApi;
+            if (rawWa.length >= 10) storeWa = rawWa;
+
+            localStorage.setItem('noor_xmas_api', apiBaseUrl);
+            localStorage.setItem('noor_xmas_rate', exchangeRate);
+            localStorage.setItem('noor_xmas_wa', storeWa);
+
+            syncSettingsInputs();
+            updateStatusBadge();
+            renderCart();
+            closeModal('settingsModal');
+            showFeedback('تم حفظ إعدادات المتجر بنجاح.', 'ok');
+        }
+
+        function showFeedback(message, type) {
+            const el = document.getElementById('calcFeedback');
+            el.classList.remove('hidden');
+            el.className = 'text-xs rounded-2xl px-3.5 py-2.5 border ' + (
+                type === 'ok'
+                    ? 'bg-emerald-500/15 border-emerald-300/35 text-emerald-100'
+                    : type === 'warn'
+                        ? 'bg-amber-500/15 border-amber-300/35 text-amber-100'
+                        : 'bg-sky-500/15 border-sky-300/35 text-sky-100'
+            );
+            el.textContent = message;
+        }
+
+        function toggleFaq(btn) {
+            const item = btn.closest('.faq-item');
+            item.classList.toggle('open');
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function registerDynamicManifest() {
+            try {
+                const manifest = {
+                    name: 'Noor Al-Shams',
+                    short_name: 'Noor Al-Shams',
+                    display: 'standalone',
+                    background_color: '#140c29',
+                    theme_color: '#241347',
+                    icons: [{ src: EMBEDDED_AVATAR_SVG, sizes: '240x240', type: 'image/svg+xml' }]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = URL.createObjectURL(blob);
+                document.head.appendChild(link);
+            } catch (_) {}
+        }
+
+        function startSnowfall() {
+            const canvas = document.getElementById('snowCanvas');
+            const ctx = canvas.getContext('2d');
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            const flakes = Array.from({ length: 48 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 1.2 + Math.random() * 2.6,
+                vy: 0.45 + Math.random() * 1.15,
+                vx: (Math.random() - 0.5) * 0.55,
+                alpha: 0.25 + Math.random() * 0.55
+            }));
+
+            window.addEventListener('resize', () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            });
+
+            function tick() {
+                ctx.clearRect(0, 0, width, height);
+                for (const f of flakes) {
+                    f.y += f.vy;
+                    f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
+                    if (f.y > height + 8) {
+                        f.y = -8;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width + 8) f.x = -8;
+                    if (f.x < -8) f.x = width + 8;
+
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(245, 240, 255, ${f.alpha})`;
+                    ctx.fill();
+                }
+                requestAnimationFrame(tick);
+            }
+            tick();
+        }
+    </script>
+</body>
+</html>
