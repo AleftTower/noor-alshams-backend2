@@ -153,7 +153,6 @@
             <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
                 <!-- Brand + Circular Avatar -->
                 <div class="flex items-center gap-3 min-w-0">
-                    <!-- Swap STORE_AVATAR_URL in JS or replace src below with an external hosted URL if desired -->
                     <img id="storeAvatar" alt="Noor Al-Shams Avatar"
                         class="w-12 h-12 rounded-full object-cover ring-2 ring-purple-300/70 shadow-lg shadow-purple-950/60 shrink-0 bg-purple-950">
                     <div class="min-w-0">
@@ -165,14 +164,11 @@
                     </div>
                 </div>
 
-                <!-- Liquid Glass Header Actions -->
+                <!-- Install Action Only -->
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" onclick="openModal('installModal')" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
                         <i class="fa-solid fa-mobile-screen-button text-purple-200"></i>
                         <span class="hidden sm:inline">تثبيت كتطبيق</span>
-                    </button>
-                    <button type="button" onclick="openModal('settingsModal')" title="إعدادات السيرفر وسعر الصرف" class="liquid-btn w-10 h-10 rounded-2xl text-purple-100 flex items-center justify-center">
-                        <i class="fa-solid fa-gear text-sm"></i>
                     </button>
                 </div>
             </div>
@@ -186,7 +182,7 @@
                 <div class="text-center space-y-2">
                     <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
                         <i class="fa-regular fa-snowflake text-sky-300"></i>
-                         عروض الكرسمس
+                        عروض الكرسمس
                     </div>
                     <h2 class="text-3xl sm:text-4xl font-extrabold text-white">شكد سعر سلتي؟</h2>
                     <p class="text-xs sm:text-sm text-purple-100/80 max-w-lg mx-auto leading-relaxed">
@@ -197,10 +193,6 @@
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/60 border border-purple-300/25 text-xs font-bold text-purple-100">
                             <i class="fa-solid fa-coins text-amber-300"></i>
                             سعر الصرف: <strong id="rateBadge" class="text-white">1,450</strong> د.ع
-                        </span>
-                        <span id="backendStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-300/30 text-xs font-bold text-emerald-200">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                            انسخ رابط السله من شي ان مباشره 
                         </span>
                     </div>
                 </div>
@@ -227,17 +219,14 @@
                     <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
                 </div>
 
-                <!-- Cart Contents List (Displayed after reading SHEIN share link) -->
+                <!-- Cart Contents List -->
                 <div id="cartItemsSection" class="hidden pt-4 border-t border-purple-200/15 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
-                                <i class="fa-solid fa-bag-shopping text-purple-300"></i>
-                                محتويات السلة
-                                <span id="cartSectionCount" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/30 text-[11px] font-bold text-purple-100">0</span>
-                            </h3>
-                            </p>
-                        </div>
+                        <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-bag-shopping text-purple-300"></i>
+                            محتويات السلة
+                            <span id="cartSectionCount" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/30 text-[11px] font-bold text-purple-100">0</span>
+                        </h3>
                         <button type="button" onclick="resetCart()" class="liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-purple-100 flex items-center gap-1.5">
                             <i class="fa-solid fa-rotate-right text-[11px]"></i>
                             سلة جديدة
@@ -470,37 +459,6 @@
         </main>
     </div>
 
-    <!-- Settings Modal -->
-    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-md p-4">
-        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4">
-            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
-                <h3 class="font-extrabold text-white">إعدادات المتجر والسيرفر</h3>
-                <button type="button" onclick="closeModal('settingsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
-                    <i class="fa-solid fa-xmark text-sm"></i>
-                </button>
-            </div>
-            <div class="space-y-3">
-                <div>
-                    <label class="block text-xs font-bold text-purple-100 mb-1">رابط Railway Backend (بدون سلاش بالنهاية)</label>
-                    <input id="apiUrlInput" type="url" dir="ltr" placeholder="https://your-app.up.railway.app" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-xs text-left">
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block text-xs font-bold text-purple-100 mb-1">سعر الصرف (د.ع)</label>
-                        <input id="rateInput" type="number" min="1000" step="10" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-purple-100 mb-1">رقم واتساب الطلبات</label>
-                        <input id="waNumberInput" type="text" dir="ltr" placeholder="9647xxxxxxxxx" class="liquid-input w-full px-3.5 py-2.5 rounded-2xl text-sm text-left">
-                    </div>
-                </div>
-            </div>
-            <button type="button" onclick="saveSettings()" class="liquid-primary liquid-btn w-full py-3 rounded-2xl text-sm font-extrabold text-white">
-                حفظ الإعدادات
-            </button>
-        </div>
-    </div>
-
     <!-- Install Shortcut Modal -->
     <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-md p-4">
         <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4">
@@ -527,100 +485,155 @@
     </div>
 
     <script>
-        // Optional external URL override for the store avatar:
         const STORE_AVATAR_URL = '';
         const DELIVERY_FEE_IQD = 5000;
+        const DEFAULT_RATE = 1450;
+        const WHATSAPP_NUMBER = '9647000000000'; // غيّريه لرقم واتساب المتجر الدولي بدون +
+        const apiBaseUrl = window.location.origin;
 
-        // Embedded SVG data URL representing the user's golden-haired girl with sunflower & blue butterfly accent
-        const EMBEDDED_AVATAR_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-                <defs>
-                    <radialGradient id="bg" cx="50%" cy="35%" r="65%">
-                        <stop offset="0%" stop-color="#3b2667"/>
-                        <stop offset="100%" stop-color="#140c29"/>
-                    </radialGradient>
-                    <linearGradient id="hair" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#f7df9c"/>
-                        <stop offset="55%" stop-color="#d8a24a"/>
-                        <stop offset="100%" stop-color="#8b5a1e"/>
-                    </linearGradient>
-                    <linearGradient id="bf" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#60a5fa"/>
-                        <stop offset="100%" stop-color="#1d4ed8"/>
-                    </linearGradient>
-                </defs>
-                <circle cx="120" cy="120" r="120" fill="url(#bg)"/>
-                <path d="M52 132c0-48 28-88 68-88s68 40 68 88c0 34 12 58 18 76H34c6-18 18-42 18-76z" fill="url(#hair)"/>
-                <ellipse cx="120" cy="126" rx="44" ry="54" fill="#f3c5a8"/>
-                <path d="M76 92c14-24 44-32 76-20 12 5 22 14 28 24-12-12-30-16-54-12-22 4-38 14-50 8z" fill="url(#hair)"/>
-                <ellipse cx="101" cy="121" rx="9" ry="5.5" fill="#fff"/>
-                <circle cx="101" cy="121" r="4.2" fill="#64748b"/>
-                <ellipse cx="139" cy="121" rx="9" ry="5.5" fill="#fff"/>
-                <circle cx="139" cy="121" r="4.2" fill="#64748b"/>
-                <path d="M90 114q11-7 22 0M128 114q11-7 22 0" stroke="#4a2e1b" stroke-width="3" fill="none" stroke-linecap="round"/>
-                <path d="M106 154q14 9 28 0" stroke="#be123c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-                <path d="M106 154q14-4 28 0q-14 14-28 0z" fill="#e11d48"/>
-                <!-- Blue butterfly accent near eye -->
-                <path d="M102 124 C86 105, 72 114, 86 128 C72 138, 88 150, 102 132 Z" fill="url(#bf)" stroke="#dbeafe" stroke-width="1.5"/>
-                <!-- Sunflower accent -->
-                <g transform="translate(174,64)">
-                    <circle r="22" fill="#facc15"/>
-                    <circle r="10" fill="#78350f"/>
-                    <circle cx="0" cy="-24" r="6" fill="#fde047"/>
-                    <circle cx="22" cy="-8" r="6" fill="#fde047"/>
-                    <circle cx="14" cy="20" r="6" fill="#fde047"/>
-                    <circle cx="-14" cy="20" r="6" fill="#fde047"/>
-                    <circle cx="-22" cy="-8" r="6" fill="#fde047"/>
-                </g>
-            </svg>
-        `)}`;
+        let currentCart = {
+            url: '',
+            items: [],
+            totalUsd: 0,
+            exchangeRate: DEFAULT_RATE,
+            totalIqd: 0
+        };
 
-        // State
-        let exchangeRate = Number(localStorage.getItem('noor_xmas_rate')) || 1500;
-        let apiBaseUrl = (localStorage.getItem('noor_xmas_api') || '').replace(/\/+$/, '');
-        let storeWa = (localStorage.getItem('noor_xmas_wa') || '9647800000000').replace(/\D/g, '');
-        let cartItems = [];
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const avatarEl = document.getElementById('storeAvatar');
-            avatarEl.src = STORE_AVATAR_URL || EMBEDDED_AVATAR_SVG;
-            avatarEl.onerror = () => { avatarEl.src = EMBEDDED_AVATAR_SVG; };
-
-            syncSettingsInputs();
-            updateStatusBadge();
-            renderCart();
-            startSnowfall();
-            registerDynamicManifest();
-        });
-
-        function syncSettingsInputs() {
-            document.getElementById('rateBadge').textContent = exchangeRate.toLocaleString('en-US');
-            document.getElementById('apiUrlInput').value = apiBaseUrl;
-            document.getElementById('rateInput').value = exchangeRate;
-            document.getElementById('waNumberInput').value = storeWa;
+        // Avatar fallback
+        const avatarEl = document.getElementById('storeAvatar');
+        if (STORE_AVATAR_URL) {
+            avatarEl.src = STORE_AVATAR_URL;
+        } else {
+            const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g)"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="44" font-family="sans-serif" fill="#fff">☀️</text></svg>`);
+            avatarEl.src = `data:image/svg+xml,${svg}`;
         }
 
-        function updateStatusBadge() {
-            const badge = document.getElementById('backendStatusBadge');
-            if (apiBaseUrl) {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/35 text-xs font-bold text-emerald-200';
-                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-300"></span> سيرفر Railway متصل';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/65 border border-purple-300/25 text-xs font-bold text-purple-200';
-                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-300"></span> أضيفي رابط سيرفر Railway من الإعدادات';
+        // Snowflakes
+        (function initSnow() {
+            const canvas = document.getElementById('snowCanvas');
+            const ctx = canvas.getContext('2d');
+            let flakes = [];
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
             }
+            resize();
+            window.addEventListener('resize', resize);
+
+            flakes = Array.from({ length: 45 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 2.5 + 1,
+                d: Math.random() * 0.9 + 0.35
+            }));
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                ctx.beginPath();
+                for (const f of flakes) {
+                    ctx.moveTo(f.x, f.y);
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                for (const f of flakes) {
+                    f.y += f.d;
+                    f.x += Math.sin(f.y * 0.01) * 0.4;
+                    if (f.y > canvas.height) {
+                        f.y = -5;
+                        f.x = Math.random() * canvas.width;
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function toggleFaq(btn) {
+            btn.closest('.faq-item').classList.toggle('open');
+        }
+
+        function showFeedback(msg, type = 'info') {
+            const box = document.getElementById('calcFeedback');
+            const styles = {
+                info: 'bg-sky-500/15 border-sky-300/35 text-sky-100',
+                warn: 'bg-amber-500/15 border-amber-300/35 text-amber-100',
+                error: 'bg-rose-500/15 border-rose-300/35 text-rose-100',
+                ok: 'bg-emerald-500/15 border-emerald-300/35 text-emerald-100'
+            };
+            box.className = `text-xs rounded-2xl px-3.5 py-2.5 border ${styles[type] || styles.info}`;
+            box.textContent = msg;
+            box.classList.remove('hidden');
         }
 
         async function pasteCartLink() {
+            const input = document.getElementById('cartUrlInput');
             try {
                 const text = await navigator.clipboard.readText();
                 if (text) {
-                    document.getElementById('cartUrlInput').value = text.trim();
+                    input.value = text.trim();
                     showFeedback('تم لصق رابط السلة.', 'info');
                 }
             } catch (_) {
                 showFeedback('اضغطي مطولاً داخل الحقل للصق الرابط يدوياً.', 'info');
             }
+        }
+
+        function formatNum(n) {
+            return Number(n || 0).toLocaleString('en-US');
+        }
+
+        function updateTotals() {
+            const rate = currentCart.exchangeRate || DEFAULT_RATE;
+            const totalItems = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+            const itemsIqd = Math.round((currentCart.totalUsd || 0) * rate);
+            const grandTotal = itemsIqd + (totalItems > 0 ? DELIVERY_FEE_IQD : 0);
+
+            document.getElementById('rateBadge').textContent = formatNum(rate);
+            document.getElementById('subtotalUsd').textContent = `$${Number(currentCart.totalUsd || 0).toFixed(2)}`;
+            document.getElementById('itemCountText').textContent = totalItems;
+            document.getElementById('cartSectionCount').textContent = totalItems;
+            document.getElementById('grandTotalIqd').textContent = formatNum(grandTotal);
+        }
+
+        function renderCartItems() {
+            const section = document.getElementById('cartItemsSection');
+            const container = document.getElementById('cartItemsContainer');
+            if (!currentCart.items.length) {
+                section.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+            section.classList.remove('hidden');
+            container.innerHTML = currentCart.items.map((item) => `
+                <div class="flex items-center gap-3 p-3 rounded-2xl bg-purple-950/45 border border-purple-200/15">
+                    ${item.image ? `<img src="${item.image}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0 bg-purple-900">` : `<div class="w-12 h-12 rounded-xl bg-purple-900/70 flex items-center justify-center shrink-0"><i class="fa-solid fa-shirt text-purple-200"></i></div>`}
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs sm:text-sm font-bold text-white truncate">${item.name || 'منتج من شي إن'}</p>
+                        <p class="text-[11px] text-purple-200/75">الكمية: ${item.quantity || 1} • السعر: $${Number(item.priceUsd || 0).toFixed(2)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function resetCart() {
+            currentCart = { url: '', items: [], totalUsd: 0, exchangeRate: DEFAULT_RATE, totalIqd: 0 };
+            document.getElementById('cartUrlInput').value = '';
+            document.getElementById('calcFeedback').classList.add('hidden');
+            renderCartItems();
+            updateTotals();
         }
 
         async function calculateCart() {
@@ -636,280 +649,67 @@
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحساب...';
 
             try {
-                const res = await fetch('/api/calculate', {
+                const res = await fetch(`${apiBaseUrl}/api/calculate`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url })
                 });
                 const data = await res.json();
-
-                if (!res.ok || !data.success || !Array.isArray(data.items) || data.items.length === 0) {
-                    throw new Error(data.error || 'تعذر قراءة السلة تلقائياً.');
+                if (!res.ok || !data.success) {
+                    showFeedback(data.error || 'تعذر قراءة السلة تلقائياً.', 'error');
+                    return;
                 }
 
-                if (data.exchangeRate) {
-                    exchangeRate = Number(data.exchangeRate);
-                    localStorage.setItem('noor_xmas_rate', exchangeRate);
-                    syncSettingsInputs();
-                }
-
-                cartItems = data.items.map((item, idx) => ({
-                    id: item.id || `${Date.now()}-${idx}`,
-                    name: item.name || `قطعة #${idx + 1}`,
-                    priceUsd: Number(item.priceUsd) || 0,
-                    qty: Math.max(1, Number(item.quantity) || 1),
-                    image: item.image || ''
-                }));
-
-                renderCart();
-                showFeedback('تم حساب السلة بنجاح حسب عروض الموقع المباشرة (بدون كوبونات أو نقاط أو شي إن كلوب).', 'ok');
-            } catch (err) {
-                showFeedback(`${err.message}`, 'warn');
+                currentCart = {
+                    url,
+                    items: data.items || [],
+                    totalUsd: Number(data.totalUsd || 0),
+                    exchangeRate: Number(data.exchangeRate || DEFAULT_RATE),
+                    totalIqd: Number(data.totalIqd || 0)
+                };
+                renderCartItems();
+                updateTotals();
+                showFeedback(data.note || 'تم حساب السلة بنجاح.', 'ok');
+            } catch (_) {
+                showFeedback('تعذر الاتصال بالسيرفر، حاولي مرة أخرى.', 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             }
         }
 
-        function resetCart() {
-            cartItems = [];
-            document.getElementById('cartUrlInput').value = '';
-            document.getElementById('calcFeedback').classList.add('hidden');
-            renderCart();
-        }
-
-        function changeQty(id, delta) {
-            const item = cartItems.find(i => i.id === id);
-            if (!item) return;
-            item.qty += delta;
-            if (item.qty <= 0) {
-                cartItems = cartItems.filter(i => i.id !== id);
-            }
-            renderCart();
-        }
-
-        function removeItem(id) {
-            cartItems = cartItems.filter(i => i.id !== id);
-            renderCart();
-        }
-
-        function renderCart() {
-            const section = document.getElementById('cartItemsSection');
-            const container = document.getElementById('cartItemsContainer');
-            const countBadge = document.getElementById('cartSectionCount');
-            const fallbackThumb = 'https://placehold.co/96x96/241347/e9d5ff?text=SHEIN';
-
-            if (cartItems.length === 0) {
-                section.classList.add('hidden');
-                container.innerHTML = '';
-            } else {
-                section.classList.remove('hidden');
-                container.innerHTML = cartItems.map(item => {
-                    const unitIqd = Math.round(item.priceUsd * exchangeRate);
-                    const lineIqd = Math.round(item.priceUsd * item.qty * exchangeRate);
-                    const imgSrc = item.image ? escapeHtml(item.image) : fallbackThumb;
-                    return `
-                        <div class="flex items-center justify-between gap-3 rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3">
-                            <div class="flex items-center gap-3 min-w-0 flex-1">
-                                <img src="${imgSrc}" alt="${escapeHtml(item.name)}"
-                                    onerror="this.onerror=null;this.src='${fallbackThumb}';"
-                                    class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover shrink-0 border border-purple-200/25 bg-purple-950/70">
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">${escapeHtml(item.name)}</p>
-                                    <p class="text-[11px] sm:text-xs text-purple-200/80 mt-1">
-                                        سعر القطعة: <strong class="text-purple-100">$${item.priceUsd.toFixed(2)}</strong>
-                                        (${unitIqd.toLocaleString('en-US')} د.ع)
-                                    </p>
-                                    <p class="text-[11px] sm:text-xs text-sky-300 font-bold mt-0.5">
-                                        المجموع: ${lineIqd.toLocaleString('en-US')} د.ع
-                                    </p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="changeQty('${item.id}', -1)" title="تقليل الكمية" class="liquid-btn w-8 h-8 rounded-xl text-white flex items-center justify-center">
-                                    <i class="fa-solid fa-minus text-xs"></i>
-                                </button>
-                                <span class="w-6 text-center text-xs font-extrabold text-white">${item.qty}</span>
-                                <button type="button" onclick="changeQty('${item.id}', 1)" title="زيادة الكمية" class="liquid-btn w-8 h-8 rounded-xl text-white flex items-center justify-center">
-                                    <i class="fa-solid fa-plus text-xs"></i>
-                                </button>
-                                <button type="button" onclick="removeItem('${item.id}')" title="حذف القطعة" class="liquid-btn w-8 h-8 rounded-xl text-rose-300 flex items-center justify-center">
-                                    <i class="fa-solid fa-trash text-xs"></i>
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            const subtotalUsd = cartItems.reduce((sum, i) => sum + i.priceUsd * i.qty, 0);
-            const itemCount = cartItems.reduce((sum, i) => sum + i.qty, 0);
-            const grandTotalIqd = cartItems.length > 0 ? Math.round(subtotalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0;
-
-            countBadge.textContent = itemCount;
-            document.getElementById('subtotalUsd').textContent = `$${subtotalUsd.toFixed(2)}`;
-            document.getElementById('itemCountText').textContent = itemCount;
-            document.getElementById('grandTotalIqd').textContent = grandTotalIqd.toLocaleString('en-US');
-        }
-
         function sendWhatsAppOrder(e) {
             e.preventDefault();
-            const link = document.getElementById('cartUrlInput').value.trim();
-            const subtotalUsd = cartItems.reduce((sum, i) => sum + i.priceUsd * i.qty, 0);
-            const grandTotalIqd = cartItems.length > 0 ? Math.round(subtotalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0;
-
-            const name = document.getElementById('fullName').value.trim();
-            const insta = document.getElementById('instaUser').value.trim();
-            const phone1 = document.getElementById('phoneMain').value.trim();
-            const phone2 = document.getElementById('phoneBackup').value.trim();
-            const gov = document.getElementById('governorate').value;
+            const fullName = document.getElementById('fullName').value.trim();
+            const instaUser = document.getElementById('instaUser').value.trim();
+            const phoneMain = document.getElementById('phoneMain').value.trim();
+            const phoneBackup = document.getElementById('phoneBackup').value.trim();
+            const governorate = document.getElementById('governorate').value;
             const area = document.getElementById('area').value.trim();
             const landmark = document.getElementById('landmark').value.trim();
             const notes = document.getElementById('notes').value.trim();
 
-            let text = `❄️ طلب جديد — Noor Al-Shams\n`;
-            text += `━━━━━━━━━━━━━━\n`;
-            if (link) text += `🔗 رابط السلة:\n${link}\n\n`;
-            if (cartItems.length > 0) {
-                text += `🛍️ القطع:\n`;
-                cartItems.forEach((i, idx) => {
-                    text += `${idx + 1}. ${i.name} ($${i.priceUsd.toFixed(2)} × ${i.qty})\n`;
-                });
-                text += `\n`;
-                text += `💵 مجموع السلة: $${subtotalUsd.toFixed(2)}\n`;
-                text += `🚚 توصيل المحافظات: ${DELIVERY_FEE_IQD.toLocaleString('en-US')} د.ع\n`;
-                text += `💰 الإجمالي التقريبي: ${grandTotalIqd.toLocaleString('en-US')} د.ع\n`;
-                text += `━━━━━━━━━━━━━━\n`;
-            }
-            text += `📍 معلومات التوصيل:\n`;
-            text += `• الاسم: ${name}\n`;
-            text += `• الهاتف: ${phone1}\n`;
-            if (phone2) text += `• الاحتياطي: ${phone2}\n`;
-            if (insta) text += `• انستغرام: ${insta}\n`;
-            text += `• المحافظة: ${gov}\n`;
-            text += `• المنطقة: ${area}\n`;
-            if (landmark) text += `• أقرب نقطة دالة: ${landmark}\n`;
-            if (notes) text += `• ملاحظة: ${notes}\n`;
+            const totalText = document.getElementById('grandTotalIqd').textContent;
+            const lines = [
+                'طلب جديد - Noor Al-Shams',
+                `الاسم: ${fullName}`,
+                instaUser ? `انستغرام: ${instaUser}` : null,
+                `الهاتف: ${phoneMain}`,
+                phoneBackup ? `هاتف احتياطي: ${phoneBackup}` : null,
+                `العنوان: ${governorate} - ${area}`,
+                landmark ? `أقرب نقطة دالة: ${landmark}` : null,
+                currentCart.url ? `رابط السلة: ${currentCart.url}` : null,
+                `المجموع الكلي: ${totalText} د.ع (سعر الصرف ${currentCart.exchangeRate || DEFAULT_RATE})`,
+                notes ? `ملاحظات: ${notes}` : null
+            ].filter(Boolean);
 
-            const targetPhone = storeWa || '9647800000000';
-            window.open(`https://wa.me/${targetPhone}?text=${encodeURIComponent(text)}`, '_blank');
+            const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }
 
-        function saveSettings() {
-            const rawApi = document.getElementById('apiUrlInput').value.trim().replace(/\/+$/, '');
-            const rawRate = Number(document.getElementById('rateInput').value);
-            const rawWa = document.getElementById('waNumberInput').value.replace(/\D/g, '');
-
-            if (rawRate >= 1000) exchangeRate = rawRate;
-            apiBaseUrl = rawApi;
-            if (rawWa.length >= 10) storeWa = rawWa;
-
-            localStorage.setItem('noor_xmas_api', apiBaseUrl);
-            localStorage.setItem('noor_xmas_rate', exchangeRate);
-            localStorage.setItem('noor_xmas_wa', storeWa);
-
-            syncSettingsInputs();
-            updateStatusBadge();
-            renderCart();
-            closeModal('settingsModal');
-            showFeedback('تم حفظ إعدادات المتجر بنجاح.', 'ok');
-        }
-
-        function showFeedback(message, type) {
-            const el = document.getElementById('calcFeedback');
-            el.classList.remove('hidden');
-            el.className = 'text-xs rounded-2xl px-3.5 py-2.5 border ' + (
-                type === 'ok'
-                    ? 'bg-emerald-500/15 border-emerald-300/35 text-emerald-100'
-                    : type === 'warn'
-                        ? 'bg-amber-500/15 border-amber-300/35 text-amber-100'
-                        : 'bg-sky-500/15 border-sky-300/35 text-sky-100'
-            );
-            el.textContent = message;
-        }
-
-        function toggleFaq(btn) {
-            const item = btn.closest('.faq-item');
-            item.classList.toggle('open');
-        }
-
-        function openModal(id) {
-            const el = document.getElementById(id);
-            el.classList.remove('hidden');
-            el.classList.add('flex');
-        }
-
-        function closeModal(id) {
-            const el = document.getElementById(id);
-            el.classList.add('hidden');
-            el.classList.remove('flex');
-        }
-
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
-        function registerDynamicManifest() {
-            try {
-                const manifest = {
-                    name: 'Noor Al-Shams',
-                    short_name: 'Noor Al-Shams',
-                    display: 'standalone',
-                    background_color: '#140c29',
-                    theme_color: '#241347',
-                    icons: [{ src: EMBEDDED_AVATAR_SVG, sizes: '240x240', type: 'image/svg+xml' }]
-                };
-                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-                const link = document.createElement('link');
-                link.rel = 'manifest';
-                link.href = URL.createObjectURL(blob);
-                document.head.appendChild(link);
-            } catch (_) {}
-        }
-
-        function startSnowfall() {
-            const canvas = document.getElementById('snowCanvas');
-            const ctx = canvas.getContext('2d');
-            let width = canvas.width = window.innerWidth;
-            let height = canvas.height = window.innerHeight;
-
-            const flakes = Array.from({ length: 48 }, () => ({
-                x: Math.random() * width,
-                y: Math.random() * height,
-                r: 1.2 + Math.random() * 2.6,
-                vy: 0.45 + Math.random() * 1.15,
-                vx: (Math.random() - 0.5) * 0.55,
-                alpha: 0.25 + Math.random() * 0.55
-            }));
-
-            window.addEventListener('resize', () => {
-                width = canvas.width = window.innerWidth;
-                height = canvas.height = window.innerHeight;
-            });
-
-            function tick() {
-                ctx.clearRect(0, 0, width, height);
-                for (const f of flakes) {
-                    f.y += f.vy;
-                    f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
-                    if (f.y > height + 8) {
-                        f.y = -8;
-                        f.x = Math.random() * width;
-                    }
-                    if (f.x > width + 8) f.x = -8;
-                    if (f.x < -8) f.x = width + 8;
-
-                    ctx.beginPath();
-                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(245, 240, 255, ${f.alpha})`;
-                    ctx.fill();
-                }
-                requestAnimationFrame(tick);
-            }
-            tick();
-        }
+        updateTotals();
     </script>
+</body>
+</html>
 </body>
 </html>
