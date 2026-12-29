@@ -7,22 +7,17 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
-
-// خدمة ملفات الواجهة الثابتة من مجلد public (مثل public/index.html)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// دالة مساعدة لاستخراج رابط شي إن من نص المشاركة
 function extractSheinUrl(text) {
   const match = String(text || '').match(/https?:\/\/[^\s]+/i);
   return match ? match[0] : null;
 }
 
-// فتح صفحة المتجر مباشرة على الرابط الرئيسي
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// نقطة فحص حالة السيرفر (اختيارية)
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -31,10 +26,9 @@ app.get('/health', (req, res) => {
   });
 });
 
-// نقطة حساب السلة من رابط المشاركة
 app.post('/api/calculate', async (req, res) => {
   try {
-    const rawInput = req.body.url;
+    const rawInput = req.body && req.body.url;
     const shareUrl = extractSheinUrl(rawInput);
 
     if (!shareUrl || !shareUrl.includes('shein')) {
@@ -44,7 +38,6 @@ app.post('/api/calculate', async (req, res) => {
       });
     }
 
-    // 1. فك الرابط المختصر (مثل api-shein.shein.com أو m.shein.com)
     const response = await fetch(shareUrl, {
       method: 'GET',
       redirect: 'follow',
@@ -58,7 +51,6 @@ app.post('/api/calculate', async (req, res) => {
     const finalUrl = response.url;
     const html = await response.text();
 
-    // 2. استخراج بيانات المنتجات (الأسعار العامة بعد عروض الموقع فقط)
     let items = [];
     const jsonPatterns = [
       /window\.gbCommonInfo\s*=\s*(\{.*?\});/s,
@@ -78,29 +70,29 @@ app.post('/api/calculate', async (req, res) => {
           if (Array.isArray(list) && list.length > 0) {
             items = list
               .map((item) => {
-                // السعر بعد عروض الموقع المباشرة فقط (بدون كوبونات أو نقاط أو كلوب)
                 const salePrice = Number(
-                  item?.salePrice?.amount ||
-                    item?.salePrice ||
-                    item?.price ||
+                  (item && item.salePrice && item.salePrice.amount) ||
+                    (item && item.salePrice) ||
+                    (item && item.price) ||
                     0
                 );
                 const retailPrice = Number(
-                  item?.retailPrice?.amount ||
-                    item?.retailPrice ||
+                  (item && item.retailPrice && item.retailPrice.amount) ||
+                    (item && item.retailPrice) ||
                     salePrice
                 );
 
                 return {
                   id:
-                    item.goods_id ||
-                    item.goodsId ||
+                    (item && (item.goods_id || item.goodsId)) ||
                     Math.random().toString(36).slice(2),
-                  name: item.goods_name || item.goodsName || 'منتج من شي إن',
-                  image: item.goods_img || item.goodsImg || '',
+                  name:
+                    (item && (item.goods_name || item.goodsName)) ||
+                    'منتج من شي إن',
+                  image: (item && (item.goods_img || item.goodsImg)) || '',
                   priceUsd: salePrice,
                   retailPriceUsd: retailPrice,
-                  quantity: Number(item.quantity || 1)
+                  quantity: Number((item && item.quantity) || 1)
                 };
               })
               .filter((i) => i.priceUsd > 0);
@@ -117,7 +109,7 @@ app.post('/api/calculate', async (req, res) => {
         success: false,
         finalUrl,
         error:
-          'لم نتمكن من قراءة تفاصيل السلة تلقائياً (قد يتطلب شي إن تحقق إضافي). تأكدي أن الرابط لمشاركة السلة وليس رابط حساب خاص.'
+          'لم نتمكن من قراءة تفاصيل السلة تلقائياً. تأكدي أن الرابط لمشاركة السلة وليس رابط حساب خاص.'
       });
     }
 
@@ -131,4 +123,22 @@ app.post('/api/calculate', async (req, res) => {
 
     return res.json({
       success: true,
-      note:
+      note: 'الأسعار تشمل عروض الموقع المباشرة فقط (بدون كوبونات، بدون نقاط، وبدون خصم شي إن كلوب).',
+      exchangeRate,
+      itemCount: items.length,
+      totalUsd: Number(totalUsd.toFixed(2)),
+      totalIqd,
+      items
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      success: false,
+      error: 'حدث خطأ أثناء الاتصال بخادم شي إن. حاولي مرة أخرى بعد قليل.'
+    });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Noor Al-Shams backend running on port ${PORT}`);
+});
