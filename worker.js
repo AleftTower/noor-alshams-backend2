@@ -205,6 +205,9 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   );
 
   if (isCartContext && looksLikeProduct) {
+    if (out.length === 0) {
+  console.log('[worker] FULL ITEM KEYS:', JSON.stringify(node));
+}
     const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
     out.push({
       name: String(name).trim().slice(0, 140),
