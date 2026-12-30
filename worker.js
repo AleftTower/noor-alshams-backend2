@@ -235,6 +235,7 @@ app.post('/scrape', async (req, res) => {
 
     const interceptedItems = [];
     const apiUrls = [];
+    let hitLogsCount = 0;
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -247,21 +248,44 @@ app.post('/scrape', async (req, res) => {
     page.on('response', async (response) => {
       const reqUrl = response.url();
       const contentType = response.headers()['content-type'] || '';
-      if (!contentType.includes('application/json') && !/cart|share|goods/i.test(reqUrl)) return;
+      const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
 
-      if (apiUrls.length < 25) apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
+      if (!contentType.includes('application/json') && !isInterestingUrl) return;
+
+      if (apiUrls.length < 25) {
+        apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
+      }
+
+      if (isInterestingUrl && response.status() === 200 && hitLogsCount < 8) {
+        try {
+          const txt = await response.text();
+          if (
+            txt &&
+            txt.length < 200000 &&
+            (txt.includes('goods') || txt.includes('share') || txt.includes('group_id'))
+          ) {
+            hitLogsCount += 1;
+            console.log('[worker] hit:', reqUrl.slice(0, 120), txt.slice(0, 400));
+          }
+        } catch {
+          // تجاهل الاستجابات غير القابلة للقراءة كنص
+        }
+      }
 
       try {
         const json = await response.json();
         collectFromJson(json, interceptedItems);
       } catch {
-        // تجاهل الاستجابات غير القابلة للتحليل
+        // تجاهل الاستجابات غير القابلة للتحليل كـ JSON
       }
     });
 
     console.log('[worker] navigating...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 }).catch(() => {});
+    await page
+      .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 })
+      .catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(4500);
 
     const domData = await safeEvaluateDom(page);
