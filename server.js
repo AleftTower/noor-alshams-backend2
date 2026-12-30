@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -12,7 +13,10 @@ const API_CACHE_TTL_MS = 5 * 60 * 1000;
 
 app.use(express.json({ limit: '512kb' }));
 
-// كاش خفيف بالذاكرة للطلبات والإحصائيات
+// خدمة ملفات الواجهة (index.html, favicon.png, إلخ)
+// إذا ملفاتك بمجلد public استبدل __dirname بـ path.join(__dirname, 'public')
+app.use(express.static(__dirname));
+
 const calcCache = new Map();
 const ordersStore = new Map();
 let pricedCount = Number(process.env.INITIAL_PRICED_COUNT || 0);
@@ -40,12 +44,10 @@ function getCache(key) {
 function setCache(key, data) {
   calcCache.set(key, { data, expiresAt: Date.now() + API_CACHE_TTL_MS });
   if (calcCache.size > 400) {
-    const firstKey = calcCache.keys().next().value;
-    calcCache.delete(firstKey);
+    calcCache.delete(calcCache.keys().next().value);
   }
 }
 
-// فحص صحة الـ API والـ Worker
 app.get('/api/health', async (_req, res) => {
   try {
     const r = await fetch(`${WORKER_URL}/health`, { signal: AbortSignal.timeout(5000) });
@@ -62,7 +64,6 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// الإحصائيات (مطابقة لـ index.html)
 app.get('/api/stats', (_req, res) => {
   res.json({ pricedCount });
 });
@@ -72,7 +73,6 @@ app.post('/api/stats/increment', (_req, res) => {
   res.json({ pricedCount });
 });
 
-// API الرئيسي لحساب السلة
 app.post('/api/calculate', async (req, res) => {
   const url = String(req.body?.url || '').trim();
   const mode = ['retail', 'sale', 'app_approx'].includes(req.body?.mode) ? req.body.mode : 'retail';
@@ -125,12 +125,7 @@ app.post('/api/calculate', async (req, res) => {
       const qty = Math.max(1, Number(item.quantity) || 1);
       const priceUsd = Number((baseUsd * factor).toFixed(2));
       const lineIqd = Math.round(priceUsd * qty * EXCHANGE_RATE);
-      return {
-        ...item,
-        quantity: qty,
-        priceUsd,
-        lineIqd
-      };
+      return { ...item, quantity: qty, priceUsd, lineIqd };
     });
 
     const totalUsd = Number(
@@ -164,7 +159,6 @@ app.post('/api/calculate', async (req, res) => {
   }
 });
 
-// حفظ رابط طلب سريع (مطابقة لـ createOrderLink في index.html)
 app.post('/api/orders', (req, res) => {
   const order = req.body || {};
   const code = String(order.code || `Q-${crypto.randomBytes(3).toString('hex').toUpperCase()}`);
@@ -177,6 +171,11 @@ app.get('/api/orders/:code', (req, res) => {
   const order = ordersStore.get(req.params.code);
   if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
   res.json({ ok: true, order });
+});
+
+// أي مسار ثاني يرجّع index.html
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
