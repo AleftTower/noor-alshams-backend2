@@ -7,6 +7,14 @@ const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 
+function resolvePriceMarkup() {
+  const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1.05');
+  if (!Number.isFinite(raw) || raw <= 0.5 || raw > 2) return 1.05;
+  return Number(raw.toFixed(4));
+}
+
+const PRICE_MARKUP = resolvePriceMarkup();
+
 app.use(express.json({ limit: '512kb' }));
 
 const cache = new Map();
@@ -291,7 +299,7 @@ async function safeEvaluateDom(page, retries = 3) {
 }
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, cacheSize: cache.size, proxyConfigured: false });
+  res.json({ ok: true, cacheSize: cache.size, proxyConfigured: false, priceMarkup: PRICE_MARKUP });
 });
 
 app.post('/scrape', async (req, res) => {
@@ -418,10 +426,10 @@ app.post('/scrape', async (req, res) => {
       }))
     );
 
-    const items = dedupeItems(rawPool);
+    const baseItems = dedupeItems(rawPool);
     const elapsedMs = Date.now() - startedAt;
 
-    if (!items.length) {
+    if (!baseItems.length) {
       console.log('[worker] no items:', {
         elapsedMs,
         captcha: domData.hasCaptcha,
@@ -438,12 +446,23 @@ app.post('/scrape', async (req, res) => {
       });
     }
 
+    const items = baseItems.map((item) => ({
+      ...item,
+      priceUsd: Number((item.priceUsd * PRICE_MARKUP).toFixed(2))
+    }));
+
     const totalUsd = Number(
       items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
     );
 
-    const payload = { success: true, resolvedUrl: page.url(), totalUsd, items };
-    console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd });
+    const payload = {
+      success: true,
+      resolvedUrl: page.url(),
+      totalUsd,
+      markup: PRICE_MARKUP,
+      items
+    };
+    console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd, markup: PRICE_MARKUP });
     setCached(url, payload);
     return res.json(payload);
   } catch (err) {
@@ -460,5 +479,5 @@ app.post('/scrape', async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Playwright worker running on http://localhost:${PORT}`);
+  console.log(`Playwright worker running on http://localhost:${PORT} (markup=${PRICE_MARKUP})`);
 });
