@@ -13,7 +13,7 @@ const DATA_DIR = path.join(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const memoryOrders = new Map();
-let memoryPricedCount = 100;
+let memoryPricedCount = 1;
 
 function ensureStorageDir() {
   try {
