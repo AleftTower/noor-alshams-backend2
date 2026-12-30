@@ -4,7 +4,6 @@ const { chromium } = require('playwright');
 const app = express();
 const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
 const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
-const PROXY_URL = (process.env.SCRAPER_PROXY_URL || '').trim();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 
@@ -42,7 +41,6 @@ async function getBrowser() {
         '--disable-blink-features=AutomationControlled'
       ]
     };
-    if (PROXY_URL) launchOptions.proxy = { server: PROXY_URL };
 
     console.log('[worker] launching chromium...');
     browserPromise = chromium.launch(launchOptions).catch((err) => {
@@ -56,21 +54,20 @@ async function getBrowser() {
 
 function parsePrice(raw) {
   if (typeof raw === 'number') {
-    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? raw : null;
+    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? Number(raw.toFixed(2)) : null;
   }
   if (typeof raw !== 'string') return null;
   const cleaned = raw.replace(/,/g, '').trim();
   const match = cleaned.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
   if (!match) return null;
   const val = parseFloat(match[1]);
-  return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
+  return Number.isFinite(val) && val > 0 && val < 50000 ? Number(val.toFixed(2)) : null;
 }
 
 function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
   const symbolText = [
     priceObj?.currency,
     priceObj?.amountWithSymbol,
-    priceObj?.usdAmountWithSymbol,
     node?.currency,
     node?.currency_code,
     node?.currencyCode,
@@ -118,9 +115,9 @@ function extractPriceUsdFromNode(node) {
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
-    const cur = detectCurrencyFromPriceObj(p, node, 'USD');
-    const amt = parsePrice(p.amount ?? p.value ?? p.price);
     const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
+    const amt = parsePrice(p.amount ?? p.value ?? p.price);
+    const cur = detectCurrencyFromPriceObj(p, node, 'USD');
 
     if (usdAmount !== null) {
       return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount' };
@@ -129,7 +126,12 @@ function extractPriceUsdFromNode(node) {
       return { priceUsd: amt, raw: amt, currency: 'USD', source: 'shein_usd_amount' };
     }
     if (amt !== null) {
-      return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'priceObj' };
+      return {
+        priceUsd: normalizePriceToUsd(amt, cur),
+        raw: amt,
+        currency: cur,
+        source: 'normalized_local'
+      };
     }
   }
 
@@ -145,7 +147,12 @@ function extractPriceUsdFromNode(node) {
     const amt = parsePrice(c);
     if (amt !== null) {
       const cur = detectCurrencyFromPriceObj(null, node, 'USD');
-      return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'direct' };
+      return {
+        priceUsd: cur === 'USD' ? amt : normalizePriceToUsd(amt, cur),
+        raw: amt,
+        currency: cur,
+        source: 'direct'
+      };
     }
   }
 
@@ -193,22 +200,25 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
 
   const variant =
     node.variant ||
+    node.goodsAttr ||
     node.attr_value ||
     node.sale_attr ||
     node.color_name ||
     node.size ||
     '';
 
-  const looksLikeProduct = Boolean(
-    name && extracted && (image || variant || node.goods_id || node.goodsId)
-  );
+  const goodsId = node.goods_id || node.goodsId || node.sku_code || node.itemSku || '';
+  const looksLikeProduct = Boolean(name && extracted && (image || variant || goodsId));
 
   if (isCartContext && looksLikeProduct) {
-    const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
+    const rawQty = parseInt(node.quantity ?? node.qty ?? node.goods_num ?? 1, 10);
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.min(rawQty, 50) : 1;
+
     out.push({
+      goodsId: String(goodsId || '').trim(),
       name: String(name).trim().slice(0, 140),
       variant: String(variant || '').trim().slice(0, 80),
-      quantity: Math.min(qty, 50),
+      quantity: qty,
       priceUsd: extracted.priceUsd,
       image: typeof image === 'string' ? image : '',
       _rawPrice: extracted.raw,
@@ -227,15 +237,27 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
 }
 
 function dedupeItems(items) {
-  const seen = new Set();
-  return items
-    .filter((item) => {
-      const key = `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .map(({ _rawPrice, _currency, _priceSource, ...clean }) => clean);
+  const byKey = new Map();
+
+  for (const item of items) {
+    const key = item.goodsId
+      ? `${item.goodsId}|${item.variant.toLowerCase()}`
+      : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+      continue;
+    }
+
+    if (existing._priceSource !== 'usdAmount' && item._priceSource === 'usdAmount') {
+      byKey.set(key, item);
+    }
+  }
+
+  return [...byKey.values()].map(
+    ({ goodsId, _rawPrice, _currency, _priceSource, ...clean }) => clean
+  );
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -278,7 +300,7 @@ async function safeEvaluateDom(page, retries = 3) {
 }
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, cacheSize: cache.size, proxyConfigured: Boolean(PROXY_URL) });
+  res.json({ ok: true, cacheSize: cache.size, proxyConfigured: false });
 });
 
 app.post('/scrape', async (req, res) => {
