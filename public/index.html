@@ -1,1000 +1,1158 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Noor Al-Shams Store | حاسبة سلة شي إن</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #f3f5f9;
-      --surface: #ffffff;
-      --surface-soft: #f7f9fc;
-      --primary: #0f4ea8;
-      --primary-dark: #0b3c84;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e9f2;
-      --danger: #dc2626;
-      --success: #059669;
-      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
-      --radius: 18px;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-      overflow-x: hidden;
-    }
-
-    .app {
-      max-width: 480px;
-      margin: 0 auto;
-      min-height: 100vh;
-      position: relative;
-    }
-
-    /* Views */
-    .view {
-      display: none;
-      padding: 16px 14px 32px;
-      animation: viewIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .view.active {
-      display: block;
-    }
-    @keyframes viewIn {
-      from {
-        opacity: 0;
-        transform: translateY(14px) scale(0.99);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    /* Header (for input view) */
-    .brand-bar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: var(--shadow);
-      margin-bottom: 16px;
-    }
-
-    .brand-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      color: var(--text);
-      transition: transform 0.2s ease, opacity 0.2s ease;
-    }
-    .brand-link:active {
-      transform: scale(0.97);
-    }
-
-    .brand-logo {
-      width: 42px;
-      height: 42px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #0f4ea8, #2563eb);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 17px;
-      flex-shrink: 0;
-    }
-
-    .brand-text strong {
-      display: block;
-      font-size: 15px;
-      font-weight: 800;
-      line-height: 1.2;
-    }
-    .brand-text span {
-      display: block;
-      font-size: 12px;
-      color: var(--primary);
-      font-weight: 700;
-      direction: ltr;
-      text-align: right;
-    }
-
-    .ig-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #eef4ff;
-      color: var(--primary);
-      padding: 8px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      direction: ltr;
-      transition: background 0.2s ease, transform 0.15s ease;
-    }
-    .ig-pill:active {
-      transform: scale(0.96);
-    }
-
-    /* Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 14px;
-    }
-
-    .hero-title {
-      font-size: 20px;
-      font-weight: 800;
-      margin-bottom: 6px;
-    }
-    .hero-sub {
-      font-size: 13.5px;
-      color: var(--muted);
-      margin-bottom: 14px;
-    }
-
-    .input-wrap {
-      position: relative;
-      margin-bottom: 12px;
-    }
-    .url-input {
-      width: 100%;
-      border: 1.5px solid var(--border);
-      background: var(--surface-soft);
-      border-radius: 14px;
-      padding: 14px;
-      font-size: 14px;
-      color: var(--text);
-      outline: none;
-      direction: ltr;
-      text-align: left;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-    }
-    .url-input:focus {
-      background: #fff;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 4px rgba(15, 78, 168, 0.1);
-    }
-
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1.5fr;
-      gap: 10px;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 14px;
-      padding: 13px 16px;
-      font-size: 14.5px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease, opacity 0.2s ease;
-    }
-    .btn:active {
-      transform: scale(0.96);
-    }
-    .btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(15, 78, 168, 0.22);
-    }
-    .btn-primary:hover {
-      background: var(--primary-dark);
-    }
-
-    .btn-soft {
-      background: #eef2f7;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .status-msg {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 700;
-      display: none;
-      animation: viewIn 0.25s ease;
-    }
-    .status-msg.error {
-      display: block;
-      background: #fef2f2;
-      color: var(--danger);
-      border: 1px solid #fecaca;
-    }
-    .status-msg.info {
-      display: block;
-      background: #eff6ff;
-      color: var(--primary);
-      border: 1px solid #bfdbfe;
-    }
-
-    /* FAQ */
-    .faq-title {
-      font-size: 14px;
-      font-weight: 800;
-      margin-bottom: 8px;
-    }
-    details {
-      border-top: 1px solid var(--border);
-      padding: 10px 0;
-    }
-    details:first-of-type {
-      border-top: none;
-      padding-top: 2px;
-    }
-    summary {
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    summary::after {
-      content: '+';
-      color: var(--primary);
-      font-size: 17px;
-      font-weight: 800;
-    }
-    details[open] summary::after {
-      content: '−';
-    }
-    details p {
-      margin-top: 6px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    /* Loading Overlay */
-    .loading-card {
-      text-align: center;
-      padding: 36px 20px;
-      display: none;
-    }
-    .loading-card.active {
-      display: block;
-      animation: viewIn 0.28s ease;
-    }
-    .bag-loader {
-      width: 68px;
-      height: 68px;
-      margin: 0 auto 14px;
-      border-radius: 22px;
-      background: #eef4ff;
-      display: grid;
-      place-items: center;
-      animation: floatBag 1.6s ease-in-out infinite;
-    }
-    @keyframes floatBag {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-7px); }
-    }
-    .dots {
-      display: flex;
-      justify-content: center;
-      gap: 6px;
-      margin: 12px 0;
-    }
-    .dots span {
-      width: 22px;
-      height: 5px;
-      border-radius: 99px;
-      background: #dbe4f3;
-      animation: dotBar 1.2s infinite ease-in-out;
-    }
-    .dots span:nth-child(2) { animation-delay: 0.2s; }
-    .dots span:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes dotBar {
-      0%, 100% { background: #dbe4f3; }
-      50% { background: var(--primary); }
-    }
-
-    /* View 2: Clean White Cart (no link box, no FAQ) */
-    #cartView {
-      padding: 14px 12px 150px;
-    }
-
-    .cart-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-      padding: 2px 4px;
-    }
-    .cart-header h2 {
-      font-size: 18px;
-      font-weight: 800;
-    }
-    .cart-meta {
-      font-size: 12px;
-      color: var(--muted);
-      direction: ltr;
-    }
-
-    .rate-banner {
-      background: var(--primary);
-      color: #fff;
-      border-radius: 12px;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 12px;
-      box-shadow: 0 4px 14px rgba(15, 78, 168, 0.18);
-    }
-
-    .items-list {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 6px 12px;
-      box-shadow: var(--shadow);
-    }
-
-    .item-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--border);
-      animation: itemIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-    }
-    .item-row:last-child {
-      border-bottom: none;
-    }
-    .item-row.removing {
-      opacity: 0;
-      transform: translateX(22px);
-    }
-    @keyframes itemIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .item-img {
-      width: 78px;
-      height: 88px;
-      border-radius: 12px;
-      object-fit: cover;
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-    }
-
-    .item-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .item-name {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      margin-bottom: 4px;
-    }
-
-    .item-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .item-price strong {
-      display: block;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .item-price span {
-      display: block;
-      font-size: 11.5px;
-      color: var(--muted);
-      direction: ltr;
-      text-align: right;
-    }
-
-    /* Qty control with bump up/down animation */
-    .qty-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 8px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-    .qty-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: none;
-      background: transparent;
-      color: var(--primary);
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      transition: background 0.15s ease, transform 0.14s ease;
-    }
-    .qty-btn:active {
-      background: #eef4ff;
-      transform: scale(0.86);
-    }
-    .qty-num {
-      min-width: 22px;
-      text-align: center;
-      font-size: 14px;
-      font-weight: 800;
-      display: inline-block;
-    }
-    .qty-num.bump-up {
-      animation: bumpUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .qty-num.bump-down {
-      animation: bumpDown 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    @keyframes bumpUp {
-      0% { transform: translateY(0) scale(1); }
-      45% { transform: translateY(-7px) scale(1.18); color: var(--primary); }
-      100% { transform: translateY(0) scale(1); }
-    }
-    @keyframes bumpDown {
-      0% { transform: translateY(0) scale(1); }
-      45% { transform: translateY(7px) scale(0.88); color: var(--danger); }
-      100% { transform: translateY(0) scale(1); }
-    }
-
-    .cart-note {
-      font-size: 12px;
-      color: var(--muted);
-      padding: 12px 6px 0;
-      line-height: 1.6;
-    }
-
-    /* Sticky Bottom Checkout Bar */
-    .bottom-bar {
-      position: fixed;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: 0;
-      width: 100%;
-      max-width: 480px;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-top: 1px solid var(--border);
-      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08);
-      z-index: 30;
-    }
-
-    .total-summary {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-    .total-iqd {
-      font-size: 24px;
-      font-weight: 800;
-      color: var(--text);
-      line-height: 1.1;
-    }
-    .total-usd {
-      font-size: 12.5px;
-      color: var(--muted);
-      font-weight: 700;
-      margin-top: 2px;
-    }
-    .total-meta {
-      text-align: left;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .total-meta strong {
-      display: block;
-      color: var(--success);
-      font-weight: 700;
-      margin-top: 2px;
-    }
-
-    .bar-actions {
-      display: grid;
-      grid-template-columns: 1.7fr 1fr;
-      gap: 10px;
-    }
-
-    /* Modal for Delivery Info */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 50;
-      animation: fadeIn 0.2s ease;
-    }
-    .modal-backdrop.active {
-      display: flex;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-    .modal-sheet {
-      width: 100%;
-      max-width: 480px;
-      background: #fff;
-      border-radius: 24px 24px 0 0;
-      padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
-      animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    @keyframes sheetUp {
-      from { transform: translateY(100%); }
-      to { transform: translateY(0); }
-    }
-    .modal-sheet h3 {
-      font-size: 17px;
-      font-weight: 800;
-      margin-bottom: 12px;
-    }
-    .field {
-      margin-bottom: 12px;
-    }
-    .field label {
-      display: block;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
-    .field input,
-    .field textarea {
-      width: 100%;
-      border: 1.5px solid var(--border);
-      background: var(--surface-soft);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 14px;
-      outline: none;
-    }
-    .field input:focus,
-    .field textarea:focus {
-      background: #fff;
-      border-color: var(--primary);
-    }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <!-- VIEW 1: LINK INPUT -->
-    <section id="inputView" class="view active">
-      <header class="brand-bar">
-        <a class="brand-link" href="https://www.instagram.com/noor.store102/" target="_blank" rel="noopener">
-          <div class="brand-logo">NS</div>
-          <div class="brand-text">
-            <strong>Noor Al-Shams Store</strong>
-            <span>@noor.store102</span>
-          </div>
-        </a>
-        <a class="ig-pill" href="https://www.instagram.com/noor.store102/" target="_blank" rel="noopener">
-          Instagram ↗
-        </a>
-      </header>
-
-      <div id="inputCard" class="card">
-        <h1 class="hero-title">حاسبة سلة شي إن</h1>
-        <p class="hero-sub">الصقي رابط مشاركة السلة من تطبيق SHEIN لحساب السعر النهائي بسعر صرف 1,450 د.ع لكل 1$.</p>
-
-        <div class="input-wrap">
-          <input
-            id="sheinUrl"
-            class="url-input"
-            type="url"
-            placeholder="https://onelink.shein.com/..."
-            autocomplete="off"
-          />
-        </div>
-
-        <div class="btn-row">
-          <button id="pasteBtn" class="btn btn-soft" type="button">لصق</button>
-          <button id="calcBtn" class="btn btn-primary" type="button">احسب السعر</button>
-        </div>
-
-        <div id="statusMsg" class="status-msg"></div>
-      </div>
-
-      <div id="loadingCard" class="card loading-card">
-        <div class="bag-loader">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0f4ea8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <path d="M16 10a4 4 0 0 1-8 0"></path>
-          </svg>
-        </div>
-        <h3 style="font-size:18px;font-weight:800;">نقرأ القطع واحدة واحدة</h3>
-        <div class="dots"><span></span><span></span><span></span></div>
-        <p style="font-size:13px;color:#6b7280;">خلّي الصفحة مفتوحة، السعر راح يظهر هنا.</p>
-      </div>
-
-      <div id="faqCard" class="card">
-        <div class="faq-title">الأسئلة الشائعة</div>
-        <details>
-          <summary>شلون أجيب رابط السلة؟</summary>
-          <p>افتحي سلة شي إن -> اضغطي أيقونة المشاركة -> انسخي الرابط والصقيه فوق.</p>
-        </details>
-        <details>
-          <summary>شلون أغيّر الكمية إذا أريد أكثر من قطعة؟</summary>
-          <p>بعد ما تطلع قائمة السلة تقدرين تضغطين + أو - على أي قطعة وتنحسب فوراً.</p>
-        </details>
-        <details>
-          <summary>شلون أثبّت الطلب؟</summary>
-          <p>اضغطي "التالي: معلومات التوصيل" واكتبي الاسم والعنوان، وراح تتحول رسالة جاهزة للواتساب.</p>
-        </details>
-      </div>
-    </section>
-
-    <!-- VIEW 2: CLEAN WHITE CART (no link box, no FAQ, no brand header) -->
-    <section id="cartView" class="view">
-      <div class="cart-header">
-        <h2>محتويات السلة</h2>
-        <span id="cartTime" class="cart-meta"></span>
-      </div>
-
-      <div class="rate-banner">
-        <span>محسوب على سعر صرف</span>
-        <span>1,450 دينار لكل 1 دولار</span>
-      </div>
-
-      <div id="itemsList" class="items-list"></div>
-
-      <p class="cart-note">
-        شي إن لا ترسل الكميات مع رابط المشاركة، لذلك وضعنا قطعة واحدة من كل منتج. إذا تريد أكثر من قطعة من نفس المنتج اضغط +.
-      </p>
-
-      <div class="bottom-bar">
-        <div class="total-summary">
-          <div>
-            <div id="totalIqd" class="total-iqd">0 د.ع</div>
-            <div id="totalUsd" class="total-usd">بالدولار $0.00</div>
-          </div>
-          <div class="total-meta">
-            <span id="countMeta">0 قطعة • 0 منتج</span>
-            <strong>جاهز للتثبيت عبر واتساب</strong>
-          </div>
-        </div>
-        <div class="bar-actions">
-          <button id="nextBtn" class="btn btn-primary" type="button">التالي: معلومات التوصيل</button>
-          <button id="newCartBtn" class="btn btn-soft" type="button">سلة جديدة</button>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <!-- DELIVERY INFO MODAL -->
-  <div id="orderModal" class="modal-backdrop">
-    <div class="modal-sheet">
-      <h3>معلومات التوصيل</h3>
-      <div class="field">
-        <label for="custName">الاسم</label>
-        <input id="custName" type="text" placeholder="مثال: علي قسيمه" />
-      </div>
-      <div class="field">
-        <label for="custAddress">رقم الهاتف / العنوان / الملاحظات</label>
-        <textarea id="custAddress" rows="3" placeholder="مثال: 07810564000/najaf"></textarea>
-      </div>
-      <div class="btn-row">
-        <button id="closeModalBtn" class="btn btn-soft" type="button">رجوع</button>
-        <button id="sendWaBtn" class="btn btn-primary" type="button">إرسال للواتساب</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const EXCHANGE_RATE = 1450;
-    const WHATSAPP_NUMBER = '9647756135907';
-
-    const inputView = document.getElementById('inputView');
-    const cartView = document.getElementById('cartView');
-    const inputCard = document.getElementById('inputCard');
-    const faqCard = document.getElementById('faqCard');
-    const loadingCard = document.getElementById('loadingCard');
-    const sheinUrl = document.getElementById('sheinUrl');
-    const pasteBtn = document.getElementById('pasteBtn');
-    const calcBtn = document.getElementById('calcBtn');
-    const statusMsg = document.getElementById('statusMsg');
-
-    const itemsList = document.getElementById('itemsList');
-    const totalIqdEl = document.getElementById('totalIqd');
-    const totalUsdEl = document.getElementById('totalUsd');
-    const countMetaEl = document.getElementById('countMeta');
-    const cartTimeEl = document.getElementById('cartTime');
-    const nextBtn = document.getElementById('nextBtn');
-    const newCartBtn = document.getElementById('newCartBtn');
-
-    const orderModal = document.getElementById('orderModal');
-    const custName = document.getElementById('custName');
-    const custAddress = document.getElementById('custAddress');
-    const closeModalBtn = document.getElementById('closeModalBtn');
-    const sendWaBtn = document.getElementById('sendWaBtn');
-
-    let cartItems = [];
-    let currentRate = EXCHANGE_RATE;
-
-    function formatIqd(val) {
-      return Math.round(val).toLocaleString('en-US');
-    }
-
-    function showStatus(text, type = 'info') {
-      statusMsg.textContent = text;
-      statusMsg.className = `status-msg ${type}`;
-    }
-
-    function setLoading(loading) {
-      calcBtn.disabled = loading;
-      pasteBtn.disabled = loading;
-      inputCard.style.display = loading ? 'none' : 'block';
-      faqCard.style.display = loading ? 'none' : 'block';
-      loadingCard.classList.toggle('active', loading);
-    }
-
-    function switchView(target) {
-      inputView.classList.toggle('active', target === 'input');
-      cartView.classList.toggle('active', target === 'cart');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function updateTotals() {
-      const totalUsd = cartItems.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0);
-      const totalIqd = Math.round(totalUsd * currentRate);
-      const totalQty = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-
-      totalIqdEl.textContent = `${formatIqd(totalIqd)} د.ع`;
-      totalUsdEl.textContent = `بالدولار $${totalUsd.toFixed(2)}`;
-      countMetaEl.textContent = `${totalQty} قطعة • ${cartItems.length} منتج`;
-    }
-
-    function renderItems() {
-      itemsList.innerHTML = '';
-      cartItems.forEach((item, idx) => {
-        const row = document.createElement('div');
-        row.className = 'item-row';
-        row.style.animationDelay = `${Math.min(idx * 45, 320)}ms`;
-
-        const unitIqd = formatIqd(item.priceUsd * currentRate);
-        const safeImg = item.image || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>';
-
-        row.innerHTML = `
-          <div class="item-info">
-            <div class="item-name">${item.name}</div>
-            <div class="item-bottom">
-              <div class="qty-box">
-                <button class="qty-btn" data-action="inc" data-idx="${idx}" aria-label="زيادة">+</button>
-                <span class="qty-num" id="qty-${idx}">${item.quantity}</span>
-                <button class="qty-btn" data-action="dec" data-idx="${idx}" aria-label="إنقاص">−</button>
-              </div>
-              <div class="item-price">
-                <strong>${unitIqd} د.ع</strong>
-                <span>($${Number(item.priceUsd).toFixed(2)})</span>
-              </div>
-            </div>
-          </div>
-          <img class="item-img" src="${safeImg}" alt="" loading="lazy" />
-        `;
-        itemsList.appendChild(row);
-      });
-
-      updateTotals();
-    }
-
-    itemsList.addEventListener('click', (e) => {
-      const btn = e.target.closest('.qty-btn');
-      if (!btn) return;
-      const idx = Number(btn.dataset.idx);
-      const action = btn.dataset.action;
-      const item = cartItems[idx];
-      if (!item) return;
-
-      const qtyEl = document.getElementById(`qty-${idx}`);
-      if (action === 'inc') {
-        item.quantity += 1;
-        if (qtyEl) {
-          qtyEl.textContent = item.quantity;
-          qtyEl.classList.remove('bump-up', 'bump-down');
-          void qtyEl.offsetWidth;
-          qtyEl.classList.add('bump-up');
-        }
-        updateTotals();
-      } else if (action === 'dec') {
-        if (item.quantity > 1) {
-          item.quantity -= 1;
-          if (qtyEl) {
-            qtyEl.textContent = item.quantity;
-            qtyEl.classList.remove('bump-up', 'bump-down');
-            void qtyEl.offsetWidth;
-            qtyEl.classList.add('bump-down');
-          }
-          updateTotals();
-        } else {
-          const row = btn.closest('.item-row');
-          row.classList.add('removing');
-          setTimeout(() => {
-            cartItems.splice(idx, 1);
-            if (!cartItems.length) {
-              switchView('input');
-              showStatus('تم إفراغ السلة. الصقي رابط جديد.', 'info');
-            } else {
-              renderItems();
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noor Al-Shams Store | حاسبة سلة شي إن</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'Cairo', 'sans-serif'],
+                    }
+                }
             }
-          }, 220);
         }
-      }
-    });
-
-    pasteBtn.addEventListener('click', async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) sheinUrl.value = text.trim();
-      } catch {
-        showStatus('انسخي الرابط والصقيه يدوياً داخل المربع.', 'info');
-      }
-    });
-
-    calcBtn.addEventListener('click', async () => {
-      const url = sheinUrl.value.trim();
-      if (!url) {
-        showStatus('الرجاء لصق رابط سلة شي إن أولاً.', 'error');
-        return;
-      }
-
-      statusMsg.className = 'status-msg';
-      setLoading(true);
-
-      try {
-        const res = await fetch('/api/calculate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url })
-        });
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok || !data.success || !Array.isArray(data.items) || !data.items.length) {
-          setLoading(false);
-          showStatus(data.error || 'تعذر قراءة السلة تلقائياً. جربي رابط آخر.', 'error');
-          return;
+    </script>
+    <style>
+        :root {
+            --frost-border: rgba(226, 212, 255, 0.26);
         }
 
-        currentRate = Number(data.exchangeRate) || EXCHANGE_RATE;
-        cartItems = data.items.map((item) => ({
-          name: String(item.name || 'منتج من شي إن'),
-          priceUsd: Number(item.priceUsd) || 0,
-          quantity: Math.max(1, Number(item.quantity) || 1),
-          image: item.image || ''
-        }));
+        body {
+            font-family: 'Tajawal', 'Cairo', sans-serif;
+            min-height: 100vh;
+            color: #f8f5ff;
+            background:
+                radial-gradient(circle at 15% 12%, rgba(168, 85, 247, 0.28), transparent 42%),
+                radial-gradient(circle at 85% 18%, rgba(56, 189, 248, 0.18), transparent 40%),
+                radial-gradient(circle at 50% 85%, rgba(126, 34, 206, 0.35), transparent 55%),
+                linear-gradient(160deg, #090614 0%, #160d2e 48%, #241347 100%);
+            overflow-x: hidden;
+            padding-bottom: 118px;
+            transition: background 0.45s ease, color 0.35s ease;
+        }
 
-        const now = new Date();
-        cartTimeEl.textContent = now.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+        body.cart-mode {
+            color: #0f172a;
+            background:
+                radial-gradient(circle at 12% 0%, rgba(15, 78, 168, 0.08), transparent 45%),
+                linear-gradient(180deg, #f4f6fa 0%, #eef2f7 100%);
+        }
 
-        setLoading(false);
-        renderItems();
-        switchView('cart');
-      } catch {
-        setLoading(false);
-        showStatus('حدث خطأ في الاتصال بالسيرفر، حاولي مرة أخرى.', 'error');
-      }
-    });
+        body.cart-mode .aurora-orb,
+        body.cart-mode #snowCanvas {
+            opacity: 0;
+            pointer-events: none;
+        }
 
-    newCartBtn.addEventListener('click', () => {
-      cartItems = [];
-      sheinUrl.value = '';
-      statusMsg.className = 'status-msg';
-      switchView('input');
-    });
+        .aurora-orb {
+            position: fixed;
+            border-radius: 999px;
+            filter: blur(88px);
+            pointer-events: none;
+            z-index: 0;
+            transition: opacity 0.35s ease;
+        }
 
-    nextBtn.addEventListener('click', () => {
-      orderModal.classList.add('active');
-    });
+        #snowCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 30;
+            transition: opacity 0.35s ease;
+        }
 
-    closeModalBtn.addEventListener('click', () => {
-      orderModal.classList.remove('active');
-    });
+        .curved-lights-wrap {
+            position: relative;
+            width: 100%;
+            height: 44px;
+            overflow: visible;
+        }
+        .curved-lights-glow {
+            position: absolute;
+            inset: 6px 8% -18px;
+            background: radial-gradient(ellipse at center, rgba(251, 113, 133, 0.24), rgba(251, 191, 36, 0.16) 45%, rgba(52, 211, 153, 0.12) 75%, transparent 100%);
+            filter: blur(14px);
+            pointer-events: none;
+        }
+        .bulb-dot {
+            animation: bulbPulse 2.2s ease-in-out infinite;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+        .bulb-dot:nth-child(2n) { animation-delay: 0.55s; }
+        .bulb-dot:nth-child(3n) { animation-delay: 1.1s; }
+        @keyframes bulbPulse {
+            0%, 100% { opacity: 0.55; }
+            50% { opacity: 1; }
+        }
 
-    orderModal.addEventListener('click', (e) => {
-      if (e.target === orderModal) orderModal.classList.remove('active');
-    });
+        .liquid-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+            backdrop-filter: blur(22px) saturate(160%);
+            -webkit-backdrop-filter: blur(22px) saturate(160%);
+            border: 1px solid var(--frost-border);
+            box-shadow:
+                0 18px 45px rgba(5, 2, 16, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 0.32);
+            transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.3s ease, border-color 0.3s ease;
+        }
 
-    sendWaBtn.addEventListener('click', () => {
-      const name = custName.value.trim();
-      const address = custAddress.value.trim();
-      if (!name || !address) {
-        alert('الرجاء كتابة الاسم ورقم الهاتف / العنوان.');
-        return;
-      }
+        body.cart-mode .liquid-card {
+            background: #ffffff;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            border: 1px solid #e2e8f0;
+            color: #0f172a;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
 
-      const lines = cartItems.map((item, idx) => {
-        const lineUsd = item.priceUsd * item.quantity;
-        const lineIqd = formatIqd(lineUsd * currentRate);
-        return `${idx + 1}. ${item.name} × (${item.quantity}) = $${lineUsd.toFixed(2)} (${lineIqd} د.ع)`;
-      });
+        .liquid-btn {
+            position: relative;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(192, 132, 252, 0.14));
+            backdrop-filter: blur(16px) saturate(175%);
+            -webkit-backdrop-filter: blur(16px) saturate(175%);
+            border: 1px solid rgba(255, 255, 255, 0.38);
+            box-shadow:
+                0 8px 24px rgba(13, 5, 34, 0.35),
+                inset 0 1px 1px rgba(255, 255, 255, 0.55);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .liquid-btn:hover {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(192, 132, 252, 0.24));
+        }
+        .liquid-btn:active { transform: scale(0.96); }
 
-      const totalUsd = cartItems.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0);
-      const totalIqd = formatIqd(totalUsd * currentRate);
+        body.cart-mode .liquid-btn {
+            background: #f1f5f9;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+        body.cart-mode .liquid-btn:hover {
+            background: #e2e8f0;
+        }
 
-      const message = [
-        '🎄 *طلب جديد من متجر Noor Al-Shams Store* 🎄',
-        '━━━━━━━━━━━━━━━',
-        `👤 *الاسم:* ${name}`,
-        `📍 *العنوان / الملاحظات:* ${address}`,
-        '',
-        '🛍️ *تفاصيل الطلب:*',
-        ...lines,
-        '',
-        '━━━━━━━━━━━━━━━',
-        `💵 *الإجمالي بالدولار:* $${totalUsd.toFixed(2)}`,
-        `🇮🇶 *الإجمالي بالدينار:* ${totalIqd} د.ع`,
-        `ℹ️ *سعر الصرف:* 1$ = ${formatIqd(currentRate)} د.ع`
-      ].join('\n');
+        .liquid-primary {
+            background: linear-gradient(135deg, rgba(192, 132, 252, 0.82), rgba(129, 140, 248, 0.74), rgba(56, 189, 248, 0.6));
+            border: 1px solid rgba(255, 255, 255, 0.45);
+        }
 
-      const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-      window.open(waUrl, '_blank');
-      orderModal.classList.remove('active');
-    });
-  </script>
+        body.cart-mode .liquid-primary {
+            background: linear-gradient(135deg, #0f4ea8, #1d63c8);
+            border: 1px solid #0f4ea8;
+            color: #ffffff;
+            box-shadow: 0 8px 20px rgba(15, 78, 168, 0.24);
+        }
+
+        .liquid-input {
+            background: rgba(15, 9, 32, 0.55);
+            border: 1px solid rgba(226, 212, 255, 0.24);
+            color: #fff;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .liquid-input::placeholder { color: rgba(226, 212, 255, 0.52); }
+        .liquid-input:focus {
+            outline: none;
+            border-color: rgba(216, 180, 254, 0.85);
+            box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25);
+        }
+
+        body.cart-mode .liquid-input {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+        }
+        body.cart-mode .liquid-input::placeholder { color: #94a3b8; }
+        body.cart-mode .liquid-input:focus {
+            background: #ffffff;
+            border-color: #0f4ea8;
+            box-shadow: 0 0 0 3px rgba(15, 78, 168, 0.14);
+        }
+
+        /* Quantity bump up/down animation */
+        .qty-value {
+            display: inline-block;
+            min-width: 1.5rem;
+            text-align: center;
+            transition: transform 0.2s ease, color 0.2s ease;
+        }
+        @keyframes qtyBumpUp {
+            0% { transform: translateY(0) scale(1); }
+            45% { transform: translateY(-7px) scale(1.22); color: #2563eb; }
+            100% { transform: translateY(0) scale(1); }
+        }
+        @keyframes qtyBumpDown {
+            0% { transform: translateY(0) scale(1); }
+            45% { transform: translateY(7px) scale(0.86); color: #e11d48; }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .qty-bump-up { animation: qtyBumpUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+        .qty-bump-down { animation: qtyBumpDown 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+
+        @keyframes smoothReveal {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .smooth-reveal {
+            animation: smoothReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .santa-hat {
+            position: absolute;
+            top: -32px;
+            right: -14px;
+            width: 92px;
+            height: 74px;
+            transform: rotate(15deg);
+            filter: drop-shadow(0 10px 18px rgba(225, 29, 72, 0.5));
+            pointer-events: none;
+        }
+
+        .faq-body {
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: max-height 0.35s ease, opacity 0.3s ease;
+        }
+        .faq-item.open .faq-body {
+            max-height: 280px;
+            opacity: 1;
+        }
+        .faq-item.open .faq-chevron {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body class="relative selection:bg-fuchsia-500/40 selection:text-white">
+    <div class="aurora-orb w-80 h-80 bg-purple-600/25 -top-20 -right-20"></div>
+    <div class="aurora-orb w-96 h-96 bg-sky-500/15 top-1/3 -left-28"></div>
+    <div class="aurora-orb w-72 h-72 bg-rose-500/15 bottom-16 right-1/4"></div>
+
+    <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+    <div class="relative z-10">
+        <!-- Main Header (Home View) -->
+        <header id="mainHeader" class="sticky top-0 z-40 liquid-card border-x-0 border-t-0">
+            <div class="max-w-3xl mx-auto px-4 pt-3 pb-1 space-y-1">
+                <div class="flex items-center justify-between gap-3">
+                    <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 min-w-0 group">
+                        <img id="storeAvatar" alt="Noor Al-Shams Avatar"
+                            class="w-12 h-12 rounded-full object-cover ring-2 ring-purple-300/70 shadow-lg shrink-0 bg-purple-950 transition-transform group-hover:scale-105">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white truncate">Noor Al-Shams Store</h1>
+                                <span class="text-amber-300 text-xs">❄️</span>
+                            </div>
+                            <p class="text-xs text-purple-200/80 truncate" dir="ltr">@noor.store102</p>
+                        </div>
+                    </a>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="openSavedCartsModal()" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-bookmark text-amber-300"></i>
+                            <span>السلات المحفوظة</span>
+                            <span id="savedCountBadge" class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px]">0</span>
+                        </button>
+                        <button type="button" onclick="openModal('installModal')" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-mobile-screen-button text-purple-200"></i>
+                            <span class="hidden sm:inline">تثبيت كتطبيق</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="curved-lights-wrap" aria-hidden="true">
+                    <div class="curved-lights-glow"></div>
+                    <svg viewBox="0 0 800 56" class="w-full h-full overflow-visible" fill="none">
+                        <path d="M0 6 Q 100 36, 200 10 T 400 14 T 600 10 T 800 12" stroke="rgba(255,255,255,0.36)" stroke-width="2" fill="none"/>
+                        <g class="bulb-dot">
+                            <circle cx="65" cy="24" r="6" fill="#fb7185"/>
+                            <circle cx="155" cy="22" r="6" fill="#fbbf24"/>
+                            <circle cx="255" cy="18" r="6" fill="#34d399"/>
+                            <circle cx="350" cy="22" r="6" fill="#38bdf8"/>
+                            <circle cx="450" cy="21" r="6" fill="#fb7185"/>
+                            <circle cx="550" cy="16" r="6" fill="#fbbf24"/>
+                            <circle cx="655" cy="19" r="6" fill="#34d399"/>
+                            <circle cx="745" cy="16" r="6" fill="#38bdf8"/>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+        </header>
+
+        <!-- Compact White Header (Cart View Only: clickable store name -> Instagram) -->
+        <header id="cartTopBar" class="hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+            <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-900 font-extrabold text-sm transition">
+                    <i class="fa-brands fa-instagram text-pink-600 text-base"></i>
+                    <span>Noor Al-Shams Store</span>
+                    <span class="text-xs font-bold text-blue-700" dir="ltr">@noor.store102</span>
+                </a>
+                <span id="cartTopCount" class="text-xs font-bold text-slate-500">0 قطعة</span>
+            </div>
+        </header>
+
+        <main class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+            <!-- HOME VIEW: Link Input + Hero + Trivia + Trust + FAQ -->
+            <div id="homeView" class="space-y-6 smooth-reveal">
+                <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5">
+                    <div class="hidden sm:flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500/35 to-amber-400/20 border border-rose-200/35 shadow-lg absolute -top-5 left-6 text-3xl select-none" aria-hidden="true">
+                        🎅
+                    </div>
+
+                    <div class="text-center space-y-2 pt-1">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
+                            <i class="fa-solid fa-tree text-emerald-300"></i>
+                            عروض الكرسمس
+                        </div>
+                        <h2 class="text-3xl sm:text-4xl font-extrabold text-white">شكد سعر سلتي؟</h2>
+                        <p class="text-xs sm:text-sm text-purple-100/80 max-w-lg mx-auto">
+                            الصقي رابط مشاركة السلة من تطبيق SHEIN لحساب السعر النهائي بسعر صرف <strong class="text-white">1,450</strong> د.ع.
+                        </p>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input id="cartUrlInput" type="url" dir="ltr" placeholder="https://onelink.shein.com/..."
+                                onpaste="handleAutoPaste(event)"
+                                class="liquid-input flex-1 px-4 py-3.5 rounded-2xl text-sm text-left">
+                            <div class="flex gap-2">
+                                <button type="button" onclick="pasteSilentAndCalculate()" class="liquid-btn px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-1.5 flex-1 sm:flex-initial">
+                                    <i class="fa-regular fa-paste"></i>
+                                    لصق
+                                </button>
+                                <button type="button" id="calcBtn" onclick="calculateCart()" class="liquid-primary liquid-btn px-5 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold text-white flex items-center justify-center gap-2 flex-1 sm:flex-initial whitespace-nowrap">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    احسب السعر
+                                </button>
+                            </div>
+                        </div>
+                        <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
+                    </div>
+
+                    <!-- Manual Fallback Box -->
+                    <div id="manualFallbackBox" class="hidden rounded-2xl p-4 bg-amber-500/10 border border-amber-300/30 space-y-3">
+                        <p class="text-xs font-bold text-amber-100">
+                            تعذرت القراءة التلقائية لهذا الرابط — أدخلي سعر السلة بالدولار وعدد القطع للحساب على (1,450) + توصيل (5,000):
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input id="manualUsdInput" type="number" step="0.01" min="0" placeholder="سعر السلة بالدولار ($)" class="liquid-input px-3 py-2.5 rounded-xl text-sm">
+                            <input id="manualQtyInput" type="number" min="1" value="1" placeholder="عدد القطع" class="liquid-input px-3 py-2.5 rounded-xl text-sm">
+                            <button type="button" onclick="applyManualCart()" class="liquid-primary liquid-btn px-4 py-2.5 rounded-xl text-xs font-extrabold text-white">
+                                تطبيق السعر اليدوي
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Rotating SHEIN Trivia Box -->
+                <section class="liquid-card rounded-3xl p-4 sm:p-5 flex items-center gap-3.5 border-amber-300/25">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 text-lg shrink-0">
+                        <i class="fa-solid fa-sparkles"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-bold text-amber-200/90">معلومة سريعة عن SHEIN</p>
+                        <p id="sheinTriviaText" class="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                            تأسست SHEIN عام 2008 وتُعد من أشهر منصات الأزياء السريعة عالمياً.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- Trust Badges -->
+                <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                        <i class="fa-solid fa-truck-fast text-sky-300 text-lg"></i>
+                        <p class="text-xs font-extrabold text-white">الشحن مجاني بالكامل</p>
+                        <p class="text-[11px] text-purple-200/75">بدون عمولات إضافية</p>
+                    </div>
+                    <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                        <i class="fa-solid fa-location-dot text-rose-300 text-lg"></i>
+                        <p class="text-xs font-extrabold text-white">توصيل المحافظات 5 آلاف</p>
+                        <p class="text-[11px] text-purple-200/75">لكافة محافظات العراق</p>
+                    </div>
+                    <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                        <i class="fa-regular fa-clock text-amber-300 text-lg"></i>
+                        <p class="text-xs font-extrabold text-white">مدة الشحن 15 - 25 يوم</p>
+                        <p class="text-[11px] text-purple-200/75">تتبع مستمر للطلب</p>
+                    </div>
+                    <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                        <i class="fa-solid fa-shield-check text-emerald-300 text-lg"></i>
+                        <p class="text-xs font-extrabold text-white">لا نحتاج حسابك</p>
+                        <p class="text-[11px] text-purple-200/75">ولا كلمة المرور</p>
+                    </div>
+                </section>
+
+                <!-- 5 Interactive FAQs -->
+                <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-4">
+                    <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+                        <i class="fa-regular fa-circle-question text-purple-300"></i>
+                        الأسئلة الشائعة
+                    </h2>
+                    <div class="space-y-2.5">
+                        <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                                <span>1. شلون أشارك سلتي من شي إن؟</span>
+                                <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                            </button>
+                            <div class="faq-body">
+                                <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                    افتحي سلتج داخل تطبيق SHEIN واضغطي على أيقونة المشاركة ثم «نسخ الرابط»، وبعدها الصقيه في خانة الحاسبة.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                                <span>2. الشحن وتوصيل المحافظات 5 آلاف؟</span>
+                                <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                            </button>
+                            <div class="faq-body">
+                                <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                    نعم، الشحن الدولي مجاني بالكامل بدون عمولات إضافية، وتوصيل المحافظات 5,000 د.ع فقط.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                                <span>3. شكد مدة وصول الطلب؟</span>
+                                <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                            </button>
+                            <div class="faq-body">
+                                <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                    تتراوح مدة الشحن عادةً بين 15 إلى 25 يوماً من تاريخ تثبيت الطلب، وقد تختلف قليلاً في مواسم الذروة.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                                <span>4. أحتاج أنطي حسابي أو كلمة المرور؟</span>
+                                <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                            </button>
+                            <div class="faq-body">
+                                <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                    أبداً، لا نحتاج حسابك في SHEIN ولا كلمة المرور نهائياً؛ رابط السلة أو السعر اليدوي يكفي.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="faq-item rounded-2xl bg-purple-950/40 border border-purple-200/15 overflow-hidden">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full px-4 py-3.5 text-right font-bold text-sm text-white flex items-center justify-between">
+                                <span>5. ليش يتغير السعر أحياناً؟</span>
+                                <i class="fa-solid fa-chevron-down faq-chevron text-xs text-purple-200 transition-transform"></i>
+                            </button>
+                            <div class="faq-body">
+                                <p class="px-4 pb-4 text-xs sm:text-sm text-purple-100/85 leading-relaxed">
+                                    لأن عروض SHEIN المباشرة تتغير باستمرار، والسعر النهائي يُعتمد لحظة تثبيت الطلب على سعر صرف 1,450 د.ع.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Social Links -->
+                <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <a href="https://wa.me/9647756135907" target="_blank" rel="noopener noreferrer" class="liquid-card liquid-btn rounded-2xl p-4 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-500/25 border border-emerald-300/35 flex items-center justify-center text-emerald-300 text-xl">
+                                <i class="fa-brands fa-whatsapp"></i>
+                            </div>
+                            <div>
+                                <p class="font-extrabold text-sm text-white">تواصل واتساب</p>
+                                <p class="text-xs text-purple-200/80" dir="ltr">07756135907</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-arrow-up-left text-purple-200 text-sm"></i>
+                    </a>
+
+                    <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer" class="liquid-card liquid-btn rounded-2xl p-4 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-fuchsia-500/25 border border-fuchsia-300/35 flex items-center justify-center text-fuchsia-200 text-xl">
+                                <i class="fa-brands fa-instagram"></i>
+                            </div>
+                            <div>
+                                <p class="font-extrabold text-sm text-white">صفحة الانستغرام</p>
+                                <p class="text-xs text-purple-200/80" dir="ltr">noor.store102</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-arrow-up-left text-purple-200 text-sm"></i>
+                    </a>
+                </section>
+
+                <footer class="text-center text-xs text-purple-200/65 pb-4 space-y-1">
+                    <p class="font-bold text-purple-100">Noor Al-Shams Store • متجر مستقل للوساطة والشحن من شي إن</p>
+                    <p>سعر الصرف 1,450 د.ع • غير تابع رسمياً لشركة SHEIN.</p>
+                </footer>
+            </div>
+
+            <!-- CART VIEW: Clean White Screen (No Link Box, No FAQ) -->
+            <section id="cartItemsSection" class="hidden space-y-5 smooth-reveal">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 bg-[#0f4ea8] text-white shadow-md">
+                    <span class="text-xs sm:text-sm font-bold">محسوب على سعر صرف</span>
+                    <span class="text-xs sm:text-sm font-extrabold">1,450 دينار لكل 1 دولار</span>
+                </div>
+
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        محتويات السلة
+                        <span id="cartSectionCount" class="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-700">0</span>
+                    </h2>
+                    <button type="button" onclick="saveCurrentCartToStorage()" class="liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-bookmark text-amber-500"></i>
+                        حفظ السلة
+                    </button>
+                </div>
+
+                <div id="cartItemsContainer" class="space-y-3"></div>
+
+                <!-- Delivery Form -->
+                <div id="deliverySection" class="liquid-card rounded-3xl p-4 sm:p-6 space-y-4">
+                    <div class="flex items-center gap-2.5 border-b border-slate-200 pb-3">
+                        <div class="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
+                            <i class="fa-solid fa-box-open"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">معلومات التوصيل وتثبيت الطلب</h3>
+                            <p class="text-xs text-slate-500">أرسلي تفاصيلج مباشرة إلى واتساب Noor Al-Shams Store</p>
+                        </div>
+                    </div>
+
+                    <form id="deliveryForm" onsubmit="sendWhatsAppOrder(event)" class="space-y-3.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                                <input id="fullName" type="text" required placeholder="مثال: علي قسيمه" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">يوزر انستغرام (اختياري)</label>
+                                <input id="instaUser" type="text" dir="ltr" placeholder="@username" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف *</label>
+                                <input id="phoneMain" type="tel" required dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف احتياطي (اختياري)</label>
+                                <input id="phoneBackup" type="tel" dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة *</label>
+                                <select id="governorate" required class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                                    <option value="najaf" selected>النجف</option>
+                                    <option value="baghdad">بغداد</option>
+                                    <option value="karbala">كربلاء</option>
+                                    <option value="babil">بابل</option>
+                                    <option value="basra">البصرة</option>
+                                    <option value="diwaniyah">الديوانية</option>
+                                    <option value="muthanna">المثنى</option>
+                                    <option value="dhi-qar">ذي قار</option>
+                                    <option value="maysan">ميسان</option>
+                                    <option value="wasit">واسط</option>
+                                    <option value="anbar">الأنبار</option>
+                                    <option value="diyala">ديالى</option>
+                                    <option value="saladin">صلاح الدين</option>
+                                    <option value="nineveh">نينوى</option>
+                                    <option value="kirkuk">كركوك</option>
+                                    <option value="erbil">أربيل</option>
+                                    <option value="sulaymaniyah">السليمانية</option>
+                                    <option value="duhok">دهوك</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">المنطقة *</label>
+                                <input id="area" type="text" required placeholder="مثال: حي الأمير" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">أقرب نقطة دالة (اختياري)</label>
+                                <input id="landmark" type="text" placeholder="قرب مدرسة / جامع / ساحة" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة إضافية (اختياري)</label>
+                                <input id="notes" type="text" placeholder="قياس، لون، أو توقيت مناسب" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base flex items-center justify-center gap-2.5 shadow-lg transition active:scale-[0.98]">
+                            <i class="fa-brands fa-whatsapp text-2xl"></i>
+                            تثبيت الطلب عبر واتساب
+                        </button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Bottom Sticky Bar (Shown in Cart View with clear price + Next + New Cart on left) -->
+    <div id="stickyBottomBar" class="hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-3 pointer-events-none">
+        <div class="max-w-3xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto space-y-2.5">
+            <div class="flex items-end justify-between gap-3">
+                <div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="grandTotalIqd" class="text-2xl font-extrabold text-slate-900">0</span>
+                        <span class="text-xs font-bold text-slate-600">د.ع</span>
+                    </div>
+                    <p id="subtotalUsd" class="text-xs font-bold text-slate-500">بالدولار $0.00</p>
+                </div>
+                <div class="text-left text-xs text-slate-500">
+                    <p class="font-bold text-slate-700"><span id="itemCountText">0</span> قطعة • شامل توصيل 5,000 د.ع</p>
+                    <p class="text-emerald-600 font-bold">شحن مجاني • 15 إلى 25 يوم</p>
+                </div>
+            </div>
+
+            <!-- In RTL: first child is right, second child is left -->
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="scrollToDelivery()" class="liquid-primary flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-white transition active:scale-[0.98]">
+                    التالي: معلومات التوصيل
+                </button>
+                <button type="button" onclick="resetCart()" class="liquid-btn py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">
+                    سلة جديدة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3-Stage Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
+        <div class="relative liquid-card rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4">
+            <svg class="santa-hat" viewBox="0 0 120 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 76C26 36 58 14 96 28L104 72L18 76Z" fill="#e11d48"/>
+                <path d="M36 68C48 44 70 30 98 36L102 70L36 68Z" fill="#be123c" opacity="0.45"/>
+                <rect x="12" y="66" width="96" height="20" rx="10" fill="#ffffff"/>
+                <circle cx="101" cy="29" r="11" fill="#ffffff"/>
+            </svg>
+
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-500/20 border border-rose-300/35 flex items-center justify-center text-2xl text-rose-200">
+                <i class="fa-solid fa-bag-shopping animate-bounce"></i>
+            </div>
+
+            <div class="space-y-1">
+                <h3 id="stageTitle" class="text-lg font-extrabold text-white">نقرأ القطع واحدة واحدة</h3>
+                <p id="stageSubtitle" class="text-xs text-purple-200/80">المرحلة 1 من 3 • فك رابط السلة</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <div id="stageBar1" class="h-2 rounded-full bg-sky-400 transition-all"></div>
+                <div id="stageBar2" class="h-2 rounded-full bg-white/20 transition-all"></div>
+                <div id="stageBar3" class="h-2 rounded-full bg-white/20 transition-all"></div>
+            </div>
+
+            <div class="rounded-2xl bg-purple-950/55 border border-white/15 p-3 text-xs text-purple-100/90 leading-relaxed">
+                <i class="fa-regular fa-lightbulb text-amber-300 ml-1"></i>
+                <span id="loadingTipText">القطع اللي باقي منها قليل تنفد بسرعة، فلا تأخّر تثبيت الطلب.</span>
+            </div>
+
+            <p class="text-[11px] text-purple-200/70">خلّي الصفحة مفتوحة، السعر يظهر هنا.</p>
+        </div>
+    </div>
+
+    <!-- Saved Carts Modal -->
+    <div id="savedCartsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
+        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 max-h-[82vh] flex flex-col smooth-reveal">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
+                <h3 class="font-extrabold flex items-center gap-2">
+                    <i class="fa-solid fa-bookmark text-amber-300"></i>
+                    السلات المحفوظة
+                </h3>
+                <button type="button" onclick="closeModal('savedCartsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <div id="savedCartsList" class="space-y-2.5 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Install Modal -->
+    <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
+        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 smooth-reveal">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
+                <h3 class="font-extrabold">تثبيت Noor Al-Shams Store كتطبيق</h3>
+                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm opacity-90">
+                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
+                    <p class="font-extrabold mb-1">آيفون (Safari):</p>
+                    <p>اضغطي <strong>Share</strong> ثم <strong>Add to Home Screen</strong>.</p>
+                </div>
+                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
+                    <p class="font-extrabold mb-1">أندرويد (Chrome):</p>
+                    <p>افتحي القائمة <strong>⋮</strong> ثم <strong>Add to Home screen</strong>.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-full py-2.5 rounded-2xl text-sm font-bold">تم</button>
+        </div>
+    </div>
+
+    <script>
+        const STORE_AVATAR_URL = '/avatar.png';
+        const DELIVERY_FEE_IQD = 5000;
+        const DEFAULT_RATE = 1450;
+        const WHATSAPP_NUMBER = '9647756135907';
+        const SAVED_CARTS_KEY = 'noor_alshams_saved_carts_v1';
+        const apiBaseUrl = window.location.origin;
+
+        let currentCart = {
+            id: null,
+            title: '',
+            url: '',
+            items: [],
+            totalUsd: 0,
+            exchangeRate: DEFAULT_RATE
+        };
+
+        const avatarEl = document.getElementById('storeAvatar');
+        const fallbackSvg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e11d48"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g)"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="44" font-family="sans-serif" fill="#fff">☀️</text></svg>`);
+        avatarEl.onerror = () => { avatarEl.src = `data:image/svg+xml,${fallbackSvg}`; };
+        avatarEl.src = STORE_AVATAR_URL || `data:image/svg+xml,${fallbackSvg}`;
+
+        (function initSnow() {
+            const canvas = document.getElementById('snowCanvas');
+            const ctx = canvas.getContext('2d');
+            let flakes = [];
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            flakes = Array.from({ length: 24 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 6 + 7,
+                speed: Math.random() * 0.7 + 0.3,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.025,
+                alpha: Math.random() * 0.4 + 0.35
+            }));
+
+            function drawFlake(f) {
+                ctx.save();
+                ctx.translate(f.x, f.y);
+                ctx.rotate(f.angle);
+                ctx.globalAlpha = f.alpha;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.25;
+                for (let i = 0; i < 3; i++) {
+                    ctx.rotate(Math.PI / 3);
+                    ctx.beginPath();
+                    ctx.moveTo(-f.size, 0);
+                    ctx.lineTo(f.size, 0);
+                    ctx.moveTo(f.size * 0.55, -f.size * 0.32);
+                    ctx.lineTo(f.size * 0.85, 0);
+                    ctx.lineTo(f.size * 0.55, f.size * 0.32);
+                    ctx.moveTo(-f.size * 0.55, -f.size * 0.32);
+                    ctx.lineTo(-f.size * 0.85, 0);
+                    ctx.lineTo(-f.size * 0.55, f.size * 0.32);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (const f of flakes) {
+                    drawFlake(f);
+                    f.y += f.speed;
+                    f.x += Math.sin(f.y * 0.012) * 0.45;
+                    f.angle += f.spin;
+                    if (f.y > canvas.height + 24) {
+                        f.y = -24;
+                        f.x = Math.random() * canvas.width;
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        const triviaList = [
+            'تأسست SHEIN عام 2008 وتُعد من أشهر منصات الأزياء السريعة عالمياً.',
+            'بدأت العلامة في الصين وتوسعت لتشمل أسواقاً واسعة في الشرق الأوسط وأوروبا وأمريكا.',
+            'تضم المنصة أقساماً متعددة تشمل الملابس، الإكسسوارات، التجميل، والمنزل.',
+            'العروض اليومية والفلاش سيل تغيّر الأسعار باستمرار لذلك يُفضّل تثبيت الطلب مبكراً.'
+        ];
+        let triviaIdx = 0;
+        setInterval(() => {
+            triviaIdx = (triviaIdx + 1) % triviaList.length;
+            const el = document.getElementById('sheinTriviaText');
+            if (el) el.textContent = triviaList[triviaIdx];
+        }, 5000);
+
+        let loadingTimer = null;
+        const stages = [
+            { title: 'نقرأ القطع واحدة واحدة', sub: 'المرحلة 1 من 3 • فك رابط السلة', tip: 'القطع اللي باقي منها قليل تنفد بسرعة، فلا تأخّر تثبيت الطلب.', bar: 1 },
+            { title: 'نحسب الأسعار والعروض', sub: 'المرحلة 2 من 3 • مطابقة الأسعار بالدولار', tip: 'الشحن الدولي مجاني بالكامل وتوصيل المحافظات 5,000 د.ع فقط.', bar: 2 },
+            { title: 'نرتب سلتج بالكرسمس', sub: 'المرحلة 3 من 3 • تحويل السعر إلى 1,450 د.ع', tip: 'تگدرين تعدلين الكميات بسهولة قبل إرسال الطلب للواتساب.', bar: 3 }
+        ];
+
+        function showLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            let idx = 0;
+            const applyStage = () => {
+                const s = stages[idx % stages.length];
+                document.getElementById('stageTitle').textContent = s.title;
+                document.getElementById('stageSubtitle').textContent = s.sub;
+                document.getElementById('loadingTipText').textContent = s.tip;
+                [1, 2, 3].forEach((n) => {
+                    const bar = document.getElementById(`stageBar${n}`);
+                    bar.className = `h-2 rounded-full transition-all ${n <= s.bar ? 'bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-300' : 'bg-white/20'}`;
+                });
+                idx++;
+            };
+            applyStage();
+            clearInterval(loadingTimer);
+            loadingTimer = setInterval(applyStage, 1100);
+        }
+
+        function hideLoading() {
+            clearInterval(loadingTimer);
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+        function toggleFaq(btn) { btn.closest('.faq-item').classList.toggle('open'); }
+
+        function showFeedback(msg, type = 'info') {
+            const box = document.getElementById('calcFeedback');
+            const styles = {
+                info: 'bg-sky-500/15 border-sky-300/35 text-sky-100',
+                warn: 'bg-amber-500/15 border-amber-300/35 text-amber-100',
+                error: 'bg-rose-500/15 border-rose-300/35 text-rose-100',
+                ok: 'bg-emerald-500/15 border-emerald-300/35 text-emerald-100'
+            };
+            box.className = `text-xs rounded-2xl px-3.5 py-2.5 border ${styles[type] || styles.info}`;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+        function setCartViewMode(active) {
+            document.body.classList.toggle('cart-mode', active);
+            document.getElementById('mainHeader').classList.toggle('hidden', active);
+            document.getElementById('homeView').classList.toggle('hidden', active);
+            document.getElementById('cartTopBar').classList.toggle('hidden', !active);
+            document.getElementById('cartItemsSection').classList.toggle('hidden', !active);
+            document.getElementById('stickyBottomBar').classList.toggle('hidden', !active);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function recalcFromItems() {
+            const rate = currentCart.exchangeRate || DEFAULT_RATE;
+            const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
+            const totalItems = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+            const grandTotal = totalItems > 0 ? Math.round(totalUsd * rate) + DELIVERY_FEE_IQD : 0;
+
+            currentCart.totalUsd = Number(totalUsd.toFixed(2));
+            document.getElementById('subtotalUsd').textContent = `بالدولار $${currentCart.totalUsd.toFixed(2)}`;
+            document.getElementById('itemCountText').textContent = totalItems;
+            document.getElementById('cartSectionCount').textContent = totalItems;
+            document.getElementById('cartTopCount').textContent = `${totalItems} قطعة`;
+            document.getElementById('grandTotalIqd').textContent = formatNum(grandTotal);
+        }
+
+        function changeItemQty(index, delta) {
+            const item = currentCart.items[index];
+            if (!item) return;
+            const nextQty = (Number(item.quantity) || 1) + delta;
+            if (nextQty <= 0) {
+                currentCart.items.splice(index, 1);
+                renderCartItems();
+                recalcFromItems();
+                if (!currentCart.items.length) resetCart();
+                return;
+            }
+            item.quantity = nextQty;
+            recalcFromItems();
+
+            const qtyEl = document.getElementById(`qty-val-${index}`);
+            if (qtyEl) {
+                qtyEl.textContent = nextQty;
+                qtyEl.classList.remove('qty-bump-up', 'qty-bump-down');
+                void qtyEl.offsetWidth;
+                qtyEl.classList.add(delta > 0 ? 'qty-bump-up' : 'qty-bump-down');
+            }
+        }
+
+        function renderCartItems() {
+            const container = document.getElementById('cartItemsContainer');
+            if (!currentCart.items.length) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = currentCart.items.map((item, idx) => {
+                const unitUsd = Number(item.priceUsd) || 0;
+                const iqd = Math.round(unitUsd * (currentCart.exchangeRate || DEFAULT_RATE));
+                const variantText = item.variant ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">${item.variant}</p>` : '';
+                return `
+                <div class="liquid-card rounded-2xl p-3.5 flex items-center gap-3.5 smooth-reveal" style="animation-delay:${Math.min(idx * 40, 280)}ms">
+                    ${item.image
+                        ? `<img src="${item.image}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200">`
+                        : `<div class="w-16 h-16 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0"><i class="fa-solid fa-gift text-blue-600"></i></div>`}
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">${item.name || 'منتج من شي إن'}</p>
+                        ${variantText}
+                        <p class="text-sm text-blue-700 font-extrabold mt-1">${formatNum(iqd)} د.ع <span class="text-[11px] text-slate-500 font-semibold">($${unitUsd.toFixed(2)})</span></p>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-slate-100 rounded-2xl px-2 py-1.5 border border-slate-200 shrink-0">
+                        <button type="button" onclick="changeItemQty(${idx}, 1)" class="w-7 h-7 rounded-xl bg-white hover:bg-blue-50 text-blue-700 font-extrabold flex items-center justify-center border border-slate-200 transition active:scale-90">+</button>
+                        <span id="qty-val-${idx}" class="qty-value text-sm font-extrabold text-slate-900">${item.quantity || 1}</span>
+                        <button type="button" onclick="changeItemQty(${idx}, -1)" class="w-7 h-7 rounded-xl bg-white hover:bg-rose-50 text-slate-700 font-extrabold flex items-center justify-center border border-slate-200 transition active:scale-90">-</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function resetCart() {
+            currentCart = { id: null, title: '', url: '', items: [], totalUsd: 0, exchangeRate: DEFAULT_RATE };
+            document.getElementById('cartUrlInput').value = '';
+            document.getElementById('manualFallbackBox').classList.add('hidden');
+            document.getElementById('calcFeedback').classList.add('hidden');
+            renderCartItems();
+            recalcFromItems();
+            setCartViewMode(false);
+        }
+
+        function handleAutoPaste(e) {
+            const pasted = (e.clipboardData?.getData('text') || '').trim();
+            if (/^https?:\/\//i.test(pasted)) {
+                setTimeout(() => calculateCart(pasted), 60);
+            }
+        }
+
+        async function pasteSilentAndCalculate() {
+            const input = document.getElementById('cartUrlInput');
+            try {
+                const text = (await navigator.clipboard.readText()).trim();
+                if (text) {
+                    input.value = text;
+                    calculateCart(text);
+                    return;
+                }
+            } catch (_) {}
+            input.focus();
+            showFeedback('الصقي الرابط داخل الحقل ليبدأ الحساب.', 'info');
+        }
+
+        async function calculateCart(overrideUrl) {
+            const url = (overrideUrl || document.getElementById('cartUrlInput').value).trim();
+            if (!url) {
+                showFeedback('لطفاً الصقي رابط مشاركة سلة شي إن أولاً.', 'warn');
+                return;
+            }
+
+            showLoading();
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/calculate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success || !Array.isArray(data.items) || !data.items.length) {
+                    document.getElementById('manualFallbackBox').classList.remove('hidden');
+                    showFeedback(data.error || 'تعذر قراءة السلة تلقائياً، يمكنك استخدام الحساب اليدوي بالأسفل.', 'warn');
+                    return;
+                }
+
+                document.getElementById('manualFallbackBox').classList.add('hidden');
+                currentCart = {
+                    id: null,
+                    title: `سلة ${new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}`,
+                    url,
+                    items: data.items || [],
+                    totalUsd: Number(data.totalUsd || 0),
+                    exchangeRate: Number(data.exchangeRate || DEFAULT_RATE)
+                };
+                renderCartItems();
+                recalcFromItems();
+                saveCurrentCartToStorage(true);
+                setCartViewMode(true);
+            } catch (_) {
+                document.getElementById('manualFallbackBox').classList.remove('hidden');
+                showFeedback('تعذر الاتصال بالسيرفر، يمكنك استخدام الحساب اليدوي بالأسفل.', 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function applyManualCart() {
+            const usd = parseFloat(document.getElementById('manualUsdInput').value);
+            const qty = Math.max(1, parseInt(document.getElementById('manualQtyInput').value || '1', 10));
+            if (!Number.isFinite(usd) || usd <= 0) {
+                showFeedback('أدخلي سعر السلة بالدولار بشكل صحيح.', 'warn');
+                return;
+            }
+            currentCart = {
+                id: null,
+                title: `سلة يدوية (${qty} قطعة)`,
+                url: document.getElementById('cartUrlInput').value.trim(),
+                items: [{ name: 'سلة شي إن (حساب يدوي)', quantity: qty, priceUsd: usd, image: '' }],
+                totalUsd: usd,
+                exchangeRate: DEFAULT_RATE
+            };
+            renderCartItems();
+            recalcFromItems();
+            saveCurrentCartToStorage(true);
+            setCartViewMode(true);
+        }
+
+        function scrollToDelivery() {
+            const section = document.getElementById('deliverySection');
+            if (section && !document.getElementById('cartItemsSection').classList.contains('hidden')) {
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function getSavedCarts() {
+            try { return JSON.parse(localStorage.getItem(SAVED_CARTS_KEY) || '[]'); } catch (_) { return []; }
+        }
+        function updateSavedBadge() {
+            document.getElementById('savedCountBadge').textContent = getSavedCarts().length;
+        }
+        function saveCurrentCartToStorage(silent = false) {
+            if (!currentCart.items.length) return;
+            const list = getSavedCarts();
+            const entry = {
+                id: currentCart.id || `cart_${Date.now()}`,
+                title: currentCart.title || 'سلة محفوظة',
+                url: currentCart.url || '',
+                items: currentCart.items,
+                exchangeRate: currentCart.exchangeRate || DEFAULT_RATE,
+                updatedAt: new Date().toISOString()
+            };
+            const idx = list.findIndex((x) => x.id === entry.id);
+            if (idx >= 0) list[idx] = entry;
+            else list.unshift(entry);
+            currentCart.id = entry.id;
+            localStorage.setItem(SAVED_CARTS_KEY, JSON.stringify(list.slice(0, 20)));
+            updateSavedBadge();
+            if (!silent) showFeedback('تم حفظ السلة بنجاح.', 'ok');
+        }
+
+        function openSavedCartsModal() {
+            const list = getSavedCarts();
+            const container = document.getElementById('savedCartsList');
+            if (!list.length) {
+                container.innerHTML = '<p class="text-sm text-purple-200/80 text-center py-8">لا يوجد لديك أي سلة</p>';
+            } else {
+                container.innerHTML = list.map((c) => {
+                    const count = c.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+                    const usd = c.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
+                    const totalIqd = Math.round(usd * (c.exchangeRate || DEFAULT_RATE)) + DELIVERY_FEE_IQD;
+                    return `
+                    <div class="rounded-2xl bg-purple-950/50 border border-white/15 p-3.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-sm font-extrabold text-white truncate">${c.title}</p>
+                            <p class="text-[11px] text-purple-200/75">${count} قطعة • ${formatNum(totalIqd)} د.ع</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="loadSavedCart('${c.id}')" class="liquid-primary liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-white">فتح وتعديل</button>
+                            <button type="button" onclick="deleteSavedCart('${c.id}')" class="liquid-btn px-2.5 py-1.5 rounded-xl text-xs text-rose-200"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+            openModal('savedCartsModal');
+        }
+
+        function loadSavedCart(id) {
+            const found = getSavedCarts().find((c) => c.id === id);
+            if (!found) return;
+            currentCart = JSON.parse(JSON.stringify(found));
+            document.getElementById('cartUrlInput').value = currentCart.url || '';
+            renderCartItems();
+            recalcFromItems();
+            closeModal('savedCartsModal');
+            setCartViewMode(true);
+        }
+
+        function deleteSavedCart(id) {
+            const filtered = getSavedCarts().filter((c) => c.id !== id);
+            localStorage.setItem(SAVED_CARTS_KEY, JSON.stringify(filtered));
+            updateSavedBadge();
+            openSavedCartsModal();
+        }
+
+        function sendWhatsAppOrder(e) {
+            e.preventDefault();
+            const fullName = document.getElementById('fullName').value.trim();
+            const instaUser = document.getElementById('instaUser').value.trim();
+            const phoneMain = document.getElementById('phoneMain').value.trim();
+            const phoneBackup = document.getElementById('phoneBackup').value.trim();
+            const governorate = document.getElementById('governorate').value;
+            const area = document.getElementById('area').value.trim();
+            const landmark = document.getElementById('landmark').value.trim();
+            const notes = document.getElementById('notes').value.trim();
+
+            const rate = currentCart.exchangeRate || DEFAULT_RATE;
+            const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
+            const totalIqd = Math.round(totalUsd * rate);
+
+            const itemLines = currentCart.items.map((item, idx) => {
+                const qty = Number(item.quantity) || 1;
+                const lineUsd = (Number(item.priceUsd) || 0) * qty;
+                const lineIqd = Math.round(lineUsd * rate);
+                const variantPart = item.variant ? ` (${item.variant})` : '';
+                return `${idx + 1}. ${item.name || 'منتج من شي إن'}${variantPart} × (${qty}) = $${lineUsd.toFixed(2)} (${formatNum(lineIqd)} د.ع)`;
+            });
+
+            const addressParts = [phoneMain, phoneBackup, governorate, area, landmark, notes, instaUser ? `IG: ${instaUser}` : ''].filter(Boolean);
+
+            const message = [
+                '🎄 *طلب جديد من متجر Noor Al-Shams Store* 🎄',
+                '━━━━━━━━━━━━━━━',
+                `👤 *الاسم:* ${fullName}`,
+                `📍 *العنوان / الملاحظات:* ${addressParts.join('/')}`,
+                '',
+                '🛍️ *تفاصيل الطلب:*',
+                ...itemLines,
+                '',
+                '━━━━━━━━━━━━━━━',
+                `💵 *الإجمالي بالدولار:* $${totalUsd.toFixed(2)}`,
+                `🇮🇶 *الإجمالي بالدينار:* ${formatNum(totalIqd)} د.ع`,
+                `ℹ️ *سعر الصرف:* 1$ = ${formatNum(rate)} د.ع`
+            ].join('\n');
+
+            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        }
+
+        updateSavedBadge();
+        recalcFromItems();
+    </script>
 </body>
 </html>
