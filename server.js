@@ -77,6 +77,15 @@ function toUsd(price, currency = 'USD') {
   return Number((price * factor).toFixed(2));
 }
 
+function canonicalUrlKey(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return `${u.hostname}${u.pathname}`.toLowerCase();
+  } catch {
+    return String(rawUrl).toLowerCase();
+  }
+}
+
 function extractUrlParamRedirect(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -97,36 +106,43 @@ function extractUrlParamRedirect(rawUrl) {
 
 function extractRedirectFromHtml(html, baseUrl) {
   if (!html) return '';
+  const isAppJumpPage = /\/h5\/sharejump\/appjump/i.test(baseUrl);
 
-  // 1) meta refresh
+  // 1) meta refresh (تجاهل إذا كان يشير لنفس مسار appjump)
   const metaRefresh = html.match(
     /<meta[^>]+http-equiv=["']refresh["'][^>]*content=["'][^;]*;\s*url=([^"']+)["']/i
   );
   if (metaRefresh?.[1]) {
     try {
       const target = new URL(decodeHtmlEntities(metaRefresh[1]).trim(), baseUrl).toString();
-      if (isAllowedUrl(target)) return target;
+      if (isAllowedUrl(target) && !(isAppJumpPage && /\/h5\/sharejump\/appjump/i.test(target))) {
+        return target;
+      }
     } catch {
       // تجاهل
     }
   }
 
-  // 2) روابط مضمّنة في السكربتات أو السمات (مثل af_web_dp / redirectUrl)
+  // 2) روابط مضمّنة في السكربتات أو السمات
   const paramMatch = html.match(
     /(?:af_web_dp|af_dp|redirect_?url|deeplink|web_url)["']?\s*[:=]\s*["'](https?:\/\/[^"'\s<>]+)["']/i
   );
   if (paramMatch?.[1]) {
     const decoded = safeDecodeComponent(decodeHtmlEntities(paramMatch[1]));
-    if (isAllowedUrl(decoded)) return decoded;
+    if (isAllowedUrl(decoded) && !(isAppJumpPage && /\/h5\/sharejump\/appjump/i.test(decoded))) {
+      return decoded;
+    }
   }
 
-  // 3) أي رابط مباشر إلى shein.* داخل HTML الوسيط
-  const sheinHref = html.match(
-    /https?:\/\/(?:[a-z0-9-]+\.)?shein\.[a-z.]+\/[^\s"'<>)]+/i
-  );
-  if (sheinHref?.[0]) {
-    const cleaned = decodeHtmlEntities(sheinHref[0]);
-    if (isAllowedUrl(cleaned)) return cleaned;
+  // 3) رابط shein مباشر داخل HTML الوسيط (فقط إذا لم نكن أصلاً في appjump)
+  if (!isAppJumpPage) {
+    const sheinHref = html.match(
+      /https?:\/\/(?:[a-z0-9-]+\.)?shein\.[a-z.]+\/[^\s"'<>)]+/i
+    );
+    if (sheinHref?.[0]) {
+      const cleaned = decodeHtmlEntities(sheinHref[0]);
+      if (isAllowedUrl(cleaned)) return cleaned;
+    }
   }
 
   return '';
@@ -152,12 +168,14 @@ async function fetchWithHeaders(url) {
 async function resolveFinalUrl(inputUrl) {
   let current = extractUrlParamRedirect(inputUrl) || inputUrl;
   const visited = new Set();
+  const visitedPaths = new Set();
   let lastStatus = 0;
   let lastHtml = '';
 
   for (let i = 0; i < 8; i++) {
+    const pathKey = canonicalUrlKey(current);
     if (visited.has(current)) {
-      console.log(`[SHEIN loop-stop] already visited ${current}`);
+      console.log(`[SHEIN loop-stop] already visited exact ${current}`);
       break;
     }
     visited.add(current);
@@ -176,6 +194,13 @@ async function resolveFinalUrl(inputUrl) {
     const html = await res.text().catch(() => '');
     lastHtml = html;
     console.log(`[SHEIN page] status=${res.status} htmlLen=${html.length} url=${current}`);
+
+    // إذا تكرر نفس المسار (مثل appjump) مع نفس المحتوى تقريباً، نوقف التوجيه ونبدأ الاستخراج
+    if (visitedPaths.has(pathKey) && /\/h5\/sharejump\/appjump/i.test(current)) {
+      console.log(`[SHEIN appjump-stop] stopping repeated appjump redirect`);
+      break;
+    }
+    visitedPaths.add(pathKey);
 
     const embeddedRedirect = extractRedirectFromHtml(html, current);
     if (embeddedRedirect && !visited.has(embeddedRedirect)) {
@@ -212,7 +237,7 @@ function extractMetaTags(html, baseUrl) {
 }
 
 function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
-  if (!node || depth > 8 || out.length >= 30) return;
+  if (!node || depth > 9 || out.length >= 40) return;
 
   if (Array.isArray(node)) {
     for (const entry of node) collectItemsFromJsonNode(entry, baseUrl, out, depth + 1);
@@ -233,6 +258,7 @@ function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
     node.image ||
     node.goods_img ||
     node.goodsImg ||
+    node.goods_thumb ||
     node.mainImage ||
     node.thumbnail ||
     (Array.isArray(node.images) ? node.images[0] : '');
@@ -242,14 +268,18 @@ function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
     offers?.price ??
     node.salePrice?.amount ??
     node.salePrice ??
+    node.sale_price?.amount ??
+    node.sale_price ??
     node.retailPrice?.amount ??
     node.retailPrice ??
+    node.unit_price ??
     node.price;
 
   const currency =
     offers?.priceCurrency ||
     node.currency ||
     node.salePrice?.currency ||
+    node.sale_price?.currency ||
     'USD';
 
   const parsedPrice = parsePriceValue(rawPrice);
@@ -257,7 +287,7 @@ function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
   const cleanImage = normalizeImageUrl(rawImage, baseUrl);
 
   if (cleanName && parsedPrice) {
-    const qty = Math.max(1, parseInt(node.quantity || node.qty || 1, 10) || 1);
+    const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
     out.push({
       name: cleanName.slice(0, 140),
       quantity: qty,
@@ -276,6 +306,7 @@ function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
 function extractItemsFromJsonScripts(html, baseUrl) {
   const items = [];
 
+  // 1) JSON-LD
   const ldMatches = [
     ...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
   ];
@@ -288,8 +319,9 @@ function extractItemsFromJsonScripts(html, baseUrl) {
     }
   }
 
+  // 2) كائنات JSON مضمّنة في السكربتات
   const stateMatches = [
-    ...html.matchAll(/(?:window\.__[A-Z0-9_]+__|gbRawData|goodsDetail)\s*=\s*(\{[\s\S]{20,200000}?\});?/g)
+    ...html.matchAll(/(?:window\.__[A-Z0-9_]+__|gbRawData|goodsDetail|shareData)\s*=\s*(\{[\s\S]{20,250000}?\});?/g)
   ];
   for (const m of stateMatches) {
     try {
@@ -297,6 +329,22 @@ function extractItemsFromJsonScripts(html, baseUrl) {
       collectItemsFromJsonNode(parsed, baseUrl, items);
     } catch {
       // تجاهل الحالات الجزئية
+    }
+  }
+
+  // 3) مصفوفات أو كائنات نصية شائعة لمنتجات SHEIN داخل HTML
+  const rawGoodsMatches = [
+    ...html.matchAll(/"goods_name"\s*:\s*"([^"]{2,140})"[\s\S]{0,600}?"(?:sale_price|retail_price|price)"\s*:\s*\{?\s*"?amount"?\s*:?\s*"?([0-9]+(?:\.[0-9]{1,2})?)"?/gi)
+  ];
+  for (const m of rawGoodsMatches) {
+    const price = parsePriceValue(m[2]);
+    if (price) {
+      items.push({
+        name: decodeHtmlEntities(m[1]).slice(0, 140),
+        quantity: 1,
+        priceUsd: price,
+        image: ''
+      });
     }
   }
 
@@ -311,7 +359,7 @@ function extractItemsFromJsonScripts(html, baseUrl) {
 
 function extractPricesFromHtml(html) {
   const prices = [];
-  const matches = [...html.matchAll(/(?:KWD|KD|USD|\$)\s*([0-9]+(?:\.[0-9]{1,2})?)/gi)];
+  const matches = [...html.matchAll(/(?:US\$|KWD|KD|USD|\$)\s*([0-9]+(?:\.[0-9]{1,2})?)/gi)];
   for (const m of matches) {
     const val = parsePriceValue(m[1]);
     if (val) prices.push(val);
@@ -364,8 +412,12 @@ app.post('/api/calculate', async (req, res) => {
   try {
     const { finalUrl, html, status } = await resolveFinalUrl(rawUrl);
     const items = extractProductsFromPage(html, finalUrl);
+    console.log(`[SHEIN extract] items=${items.length} finalUrl=${finalUrl}`);
 
     if (!items.length) {
+      const hints = html.match(/goods_name|salePrice|shareData|cart|captcha|verify/gi) || [];
+      console.log(`[SHEIN hints] ${[...new Set(hints.map((h) => h.toLowerCase()))].join(', ')}`);
+
       return res.status(422).json({
         success: false,
         code: 'SHEIN_PROTECTED',
