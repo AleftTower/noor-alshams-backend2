@@ -145,6 +145,23 @@
         .qty-bump-up { animation: qtyBumpUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
         .qty-bump-down { animation: qtyBumpDown 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 
+        .price-anim {
+            display: inline-block;
+            transition: transform 0.2s ease, color 0.2s ease;
+        }
+        @keyframes priceBumpUp {
+            0% { transform: translateY(0) scale(1); }
+            40% { transform: translateY(-8px) scale(1.08); color: #6ee7b7; }
+            100% { transform: translateY(0) scale(1); }
+        }
+        @keyframes priceBumpDown {
+            0% { transform: translateY(0) scale(1); }
+            40% { transform: translateY(8px) scale(0.95); color: #fda4af; }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .price-bump-up { animation: priceBumpUp 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+        .price-bump-down { animation: priceBumpDown 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
         @keyframes smoothReveal {
             from { opacity: 0; transform: translateY(12px); }
             to { opacity: 1; transform: translateY(0); }
@@ -586,7 +603,7 @@
             <div class="flex items-end justify-between gap-3">
                 <div>
                     <div class="flex items-baseline gap-1.5">
-                        <span id="grandTotalIqd" class="text-2xl font-extrabold text-white">0</span>
+                        <span id="grandTotalIqd" class="price-anim text-2xl font-extrabold text-white">0</span>
                         <span class="text-xs font-bold text-purple-200">د.ع</span>
                     </div>
                     <p id="subtotalUsd" class="text-xs font-bold text-sky-300">بالدولار $0.00</p>
@@ -697,8 +714,8 @@
             totalUsd: 0,
             exchangeRate: DEFAULT_RATE
         };
+        let lastGrandTotal = 0;
 
-        // Mount cartoon snowman SVG in all slots
         (function mountSnowmen() {
             const tpl = document.getElementById('snowmanSvgTpl');
             if (!tpl) return;
@@ -850,6 +867,17 @@
 
         function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 
+        function triggerBump(el, direction) {
+            if (!el) return;
+            el.classList.remove('qty-bump-up', 'qty-bump-down', 'price-bump-up', 'price-bump-down');
+            void el.offsetWidth;
+            if (el.id === 'grandTotalIqd') {
+                el.classList.add(direction > 0 ? 'price-bump-up' : 'price-bump-down');
+            } else {
+                el.classList.add(direction > 0 ? 'qty-bump-up' : 'qty-bump-down');
+            }
+        }
+
         function setCartViewMode(active) {
             document.getElementById('mainHeader').classList.toggle('hidden', active);
             document.getElementById('homeView').classList.toggle('hidden', active);
@@ -859,7 +887,7 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function recalcFromItems() {
+        function recalcFromItems(animateDir = 0) {
             const rate = currentCart.exchangeRate || DEFAULT_RATE;
             const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
             const totalItems = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
@@ -870,7 +898,13 @@
             document.getElementById('itemCountText').textContent = totalItems;
             document.getElementById('cartSectionCount').textContent = totalItems;
             document.getElementById('cartTopCount').textContent = `${totalItems} قطعة`;
-            document.getElementById('grandTotalIqd').textContent = formatNum(grandTotal);
+
+            const grandEl = document.getElementById('grandTotalIqd');
+            grandEl.textContent = formatNum(grandTotal);
+            if (animateDir !== 0 && grandTotal !== lastGrandTotal) {
+                triggerBump(grandEl, grandTotal > lastGrandTotal ? 1 : -1);
+            }
+            lastGrandTotal = grandTotal;
         }
 
         function changeItemQty(index, delta) {
@@ -880,19 +914,27 @@
             if (nextQty <= 0) {
                 currentCart.items.splice(index, 1);
                 renderCartItems();
-                recalcFromItems();
+                recalcFromItems(-1);
                 if (!currentCart.items.length) resetCart();
                 return;
             }
             item.quantity = nextQty;
-            recalcFromItems();
+            recalcFromItems(delta);
 
             const qtyEl = document.getElementById(`qty-val-${index}`);
             if (qtyEl) {
                 qtyEl.textContent = nextQty;
-                qtyEl.classList.remove('qty-bump-up', 'qty-bump-down');
-                void qtyEl.offsetWidth;
-                qtyEl.classList.add(delta > 0 ? 'qty-bump-up' : 'qty-bump-down');
+                triggerBump(qtyEl, delta);
+            }
+
+            const priceEl = document.getElementById(`item-price-${index}`);
+            if (priceEl) {
+                const rate = currentCart.exchangeRate || DEFAULT_RATE;
+                const lineIqd = Math.round((Number(item.priceUsd) || 0) * nextQty * rate);
+                priceEl.textContent = `${formatNum(lineIqd)} د.ع`;
+                priceEl.classList.remove('price-bump-up', 'price-bump-down');
+                void priceEl.offsetWidth;
+                priceEl.classList.add(delta > 0 ? 'price-bump-up' : 'price-bump-down');
             }
         }
 
@@ -904,7 +946,8 @@
             }
             container.innerHTML = currentCart.items.map((item, idx) => {
                 const unitUsd = Number(item.priceUsd) || 0;
-                const iqd = Math.round(unitUsd * (currentCart.exchangeRate || DEFAULT_RATE));
+                const qty = Number(item.quantity) || 1;
+                const lineIqd = Math.round(unitUsd * qty * (currentCart.exchangeRate || DEFAULT_RATE));
                 const variantText = item.variant ? `<p class="text-[11px] text-purple-200/75 mt-0.5 truncate">${item.variant}</p>` : '';
                 return `
                 <div class="liquid-card rounded-2xl p-3.5 flex items-center gap-3.5 smooth-reveal" style="animation-delay:${Math.min(idx * 40, 280)}ms">
@@ -914,11 +957,14 @@
                     <div class="min-w-0 flex-1">
                         <p class="text-xs sm:text-sm font-bold text-white line-clamp-2">${item.name || 'منتج من شي إن'}</p>
                         ${variantText}
-                        <p class="text-sm text-emerald-300 font-extrabold mt-1">${formatNum(iqd)} د.ع <span class="text-[11px] text-purple-200/75 font-semibold">($${unitUsd.toFixed(2)})</span></p>
+                        <p class="text-sm text-emerald-300 font-extrabold mt-1">
+                            <span id="item-price-${idx}" class="price-anim">${formatNum(lineIqd)} د.ع</span>
+                            <span class="text-[11px] text-purple-200/75 font-semibold">($${(unitUsd * qty).toFixed(2)})</span>
+                        </p>
                     </div>
                     <div class="flex items-center gap-1.5 bg-white/10 rounded-2xl px-2 py-1.5 border border-white/15 shrink-0">
                         <button type="button" onclick="changeItemQty(${idx}, 1)" class="w-7 h-7 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold flex items-center justify-center transition active:scale-90">+</button>
-                        <span id="qty-val-${idx}" class="qty-value text-sm font-extrabold text-white">${item.quantity || 1}</span>
+                        <span id="qty-val-${idx}" class="qty-value text-sm font-extrabold text-white">${qty}</span>
                         <button type="button" onclick="changeItemQty(${idx}, -1)" class="w-7 h-7 rounded-xl bg-white/15 hover:bg-rose-500/30 text-white font-extrabold flex items-center justify-center transition active:scale-90">-</button>
                     </div>
                 </div>`;
@@ -927,11 +973,12 @@
 
         function resetCart() {
             currentCart = { id: null, title: '', url: '', items: [], totalUsd: 0, exchangeRate: DEFAULT_RATE };
+            lastGrandTotal = 0;
             document.getElementById('cartUrlInput').value = '';
             document.getElementById('manualFallbackBox').classList.add('hidden');
             document.getElementById('calcFeedback').classList.add('hidden');
             renderCartItems();
-            recalcFromItems();
+            recalcFromItems(0);
             setCartViewMode(false);
         }
 
@@ -987,7 +1034,7 @@
                     exchangeRate: Number(data.exchangeRate || DEFAULT_RATE)
                 };
                 renderCartItems();
-                recalcFromItems();
+                recalcFromItems(0);
                 saveCurrentCartToStorage(true);
                 setCartViewMode(true);
             } catch (_) {
@@ -1014,7 +1061,7 @@
                 exchangeRate: DEFAULT_RATE
             };
             renderCartItems();
-            recalcFromItems();
+            recalcFromItems(0);
             saveCurrentCartToStorage(true);
             setCartViewMode(true);
         }
@@ -1084,7 +1131,7 @@
             currentCart = JSON.parse(JSON.stringify(found));
             document.getElementById('cartUrlInput').value = currentCart.url || '';
             renderCartItems();
-            recalcFromItems();
+            recalcFromItems(0);
             closeModal('savedCartsModal');
             setCartViewMode(true);
         }
@@ -1110,14 +1157,7 @@
             const rate = currentCart.exchangeRate || DEFAULT_RATE;
             const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
             const totalIqd = Math.round(totalUsd * rate);
-
-            const itemLines = currentCart.items.map((item, idx) => {
-                const qty = Number(item.quantity) || 1;
-                const lineUsd = (Number(item.priceUsd) || 0) * qty;
-                const lineIqd = Math.round(lineUsd * rate);
-                const variantPart = item.variant ? ` (${item.variant})` : '';
-                return `${idx + 1}. ${item.name || 'منتج من شي إن'}${variantPart} × (${qty}) = $${lineUsd.toFixed(2)} (${formatNum(lineIqd)} د.ع)`;
-            });
+            const cartLink = (currentCart.url || document.getElementById('cartUrlInput').value || '').trim();
 
             const addressParts = [phoneMain, phoneBackup, governorate, area, landmark, notes, instaUser ? `IG: ${instaUser}` : ''].filter(Boolean);
 
@@ -1126,21 +1166,19 @@
                 '━━━━━━━━━━━━━━━',
                 `👤 *الاسم:* ${fullName}`,
                 `📍 *العنوان / الملاحظات:* ${addressParts.join('/')}`,
-                '',
-                '🛍️ *تفاصيل الطلب:*',
-                ...itemLines,
+                cartLink ? `🔗 *رابط السلة:* ${cartLink}` : null,
                 '',
                 '━━━━━━━━━━━━━━━',
                 `💵 *الإجمالي بالدولار:* $${totalUsd.toFixed(2)}`,
                 `🇮🇶 *الإجمالي بالدينار:* ${formatNum(totalIqd)} د.ع`,
                 `ℹ️ *سعر الصرف:* 1$ = ${formatNum(rate)} د.ع`
-            ].join('\n');
+            ].filter(Boolean).join('\n');
 
             window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
         }
 
         updateSavedBadge();
-        recalcFromItems();
+        recalcFromItems(0);
     </script>
 </body>
 </html>
