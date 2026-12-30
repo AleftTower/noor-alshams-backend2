@@ -66,7 +66,7 @@ function parsePrice(raw) {
   return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
 }
 
-function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
+function detectCurrencyFromPriceObj(priceObj, node, fallback = 'KWD') {
   const symbolText = [
     priceObj?.currency,
     priceObj?.amountWithSymbol,
@@ -80,8 +80,8 @@ function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
     .join(' ')
     .toUpperCase();
 
-  if (/\bSR\b|SAR|ر\.س/i.test(symbolText)) return 'SAR';
   if (/\bKD\b|KWD|د\.ك/i.test(symbolText)) return 'KWD';
+  if (/\bSR\b|SAR|ر\.س/i.test(symbolText)) return 'SAR';
   if (/\bAED\b|د\.إ/i.test(symbolText)) return 'AED';
   if (/\bQAR\b|ر\.ق/i.test(symbolText)) return 'QAR';
   if (/\bBHD\b|د\.ب/i.test(symbolText)) return 'BHD';
@@ -122,7 +122,7 @@ function extractPriceUsdFromNode(node) {
     }
     const amt = parsePrice(p.amount ?? p.value ?? p.price);
     if (amt !== null) {
-      const cur = detectCurrencyFromPriceObj(p, node, 'USD');
+      const cur = detectCurrencyFromPriceObj(p, node, 'KWD');
       return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'priceObj' };
     }
   }
@@ -138,7 +138,7 @@ function extractPriceUsdFromNode(node) {
   for (const c of directCandidates) {
     const amt = parsePrice(c);
     if (amt !== null) {
-      const cur = detectCurrencyFromPriceObj(null, node, 'USD');
+      const cur = detectCurrencyFromPriceObj(null, node, 'KWD');
       return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'direct' };
     }
   }
@@ -299,10 +299,22 @@ app.post('/scrape', async (req, res) => {
   try {
     const browser = await getBrowser();
     context = await browser.newContext({
-      locale: 'ar',
+      locale: 'ar-KW',
+      timezoneId: 'Asia/Kuwait',
+      extraHTTPHeaders: {
+        'Accept-Language': 'ar-KW,ar;q=0.9,en-US;q=0.8,en;q=0.7'
+      },
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     });
+
+    // تثبيت ريجن الكويت وعملة الدينار الكويتي
+    await context.addCookies([
+      { name: 'currency', value: 'KWD', domain: '.shein.com', path: '/' },
+      { name: 'country', value: 'KW', domain: '.shein.com', path: '/' },
+      { name: 'site_uid', value: 'kw', domain: '.shein.com', path: '/' },
+      { name: 'lang', value: 'ar', domain: '.shein.com', path: '/' }
+    ]);
 
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
@@ -344,7 +356,7 @@ app.post('/scrape', async (req, res) => {
       }
     });
 
-    console.log('[worker] navigating...');
+    console.log('[worker] navigating (KW)...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page
       .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 })
