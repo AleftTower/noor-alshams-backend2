@@ -264,17 +264,8 @@ async function safeEvaluateDom(page, retries = 3) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       return await page.evaluate(() => {
-        const ogTitle = document.querySelector('meta[property="og:title"]')?.content || '';
-        const ogImage = document.querySelector('meta[property="og:image"]')?.content || '';
         const bodyText = document.body?.innerText || '';
         const hasCaptcha = /captcha|verify|robot|security check/i.test(bodyText);
-
-        const imgs = [...document.querySelectorAll('img')]
-          .map((img) => ({
-            src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
-            alt: img.alt || ''
-          }))
-          .filter((i) => /sheinimg\.com|imgltstatic\.com/i.test(i.src));
 
         const ldScripts = [...document.querySelectorAll('script[type="application/ld+json"]')]
           .map((s) => s.textContent || '')
@@ -287,7 +278,7 @@ async function safeEvaluateDom(page, retries = 3) {
           })
           .filter(Boolean);
 
-        return { ogTitle, ogImage, hasCaptcha, imgs, ldScripts };
+        return { hasCaptcha, ldScripts };
       });
     } catch (err) {
       const msg = String(err?.message || '');
@@ -344,7 +335,7 @@ app.post('/scrape', async (req, res) => {
     ]);
 
     const page = await context.newPage();
-    page.setDefaultTimeout(30000);
+    page.setDefaultTimeout(35000);
 
     const cartJsonCandidates = [];
     const fallbackJsonCandidates = [];
@@ -386,10 +377,10 @@ app.post('/scrape', async (req, res) => {
     console.log('[worker] navigating (KW/USD)...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page
-      .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 })
+      .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 20000 })
       .catch(() => {});
-    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
-    await page.waitForTimeout(4500);
+    await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(7000);
 
     const domData = await safeEvaluateDom(page);
 
@@ -414,33 +405,6 @@ app.post('/scrape', async (req, res) => {
     );
 
     const items = dedupeItems(rawPool);
-
-    if (!items.length && (domData.ogTitle || domData.ogImage || domData.imgs.length)) {
-      const priceMatch = await page.evaluate(() => {
-        const txt = document.body?.innerText || '';
-        const match = txt.match(/(?:US\$|\$|USD|KWD|KD|SAR|AED)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
-        return match ? { amount: parseFloat(match[1]), currency: match[0] } : null;
-      });
-
-      if (priceMatch?.amount > 0) {
-        const currency = /KWD|KD/i.test(priceMatch.currency)
-          ? 'KWD'
-          : /SAR/i.test(priceMatch.currency)
-            ? 'SAR'
-            : /AED/i.test(priceMatch.currency)
-              ? 'AED'
-              : 'USD';
-
-        items.push({
-          name: domData.ogTitle || domData.imgs[0]?.alt || 'منتج من SHEIN',
-          variant: '',
-          quantity: 1,
-          priceUsd: normalizePriceToUsd(priceMatch.amount, currency),
-          image: domData.ogImage || domData.imgs[0]?.src || ''
-        });
-      }
-    }
-
     const elapsedMs = Date.now() - startedAt;
 
     if (!items.length) {
@@ -448,7 +412,6 @@ app.post('/scrape', async (req, res) => {
         elapsedMs,
         captcha: domData.hasCaptcha,
         resolvedUrl: page.url(),
-        imgsCount: domData.imgs.length,
         apiUrls
       });
 
@@ -457,7 +420,7 @@ app.post('/scrape', async (req, res) => {
         code: 'SHEIN_PROTECTED',
         captchaDetected: domData.hasCaptcha,
         resolvedUrl: page.url(),
-        error: 'تعذر استخراج القطع تلقائياً من صفحة مشاركة السلة.'
+        error: 'تعذر استخراج القطع تلقائياً من صفحة مشاركة السلة. يرجى المحاولة مرة أخرى.'
       });
     }
 
