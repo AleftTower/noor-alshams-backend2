@@ -80,13 +80,25 @@ function normalizePriceToUsd(amount, currency = 'USD') {
   return Number((amount * factor).toFixed(2));
 }
 
-function collectFromJson(node, out, depth = 0) {
-  if (!node || depth > 10 || out.length >= 60) return;
+function isRecommendationKey(key = '') {
+  return /recommend|similar|related|guess|may_?like|hot_?sale|upsell|cross_?sell|you_may/i.test(
+    String(key)
+  );
+}
+
+function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny = false) {
+  if (!node || depth > 10 || out.length >= 30) return;
+
   if (Array.isArray(node)) {
-    for (const item of node) collectFromJson(item, out, depth + 1);
+    for (const item of node) {
+      collectCartItemsFromJson(item, out, depth + 1, pathKey, allowAny);
+    }
     return;
   }
   if (typeof node !== 'object') return;
+
+  const isCartContext =
+    allowAny || /cart|share|bag|goods_?list|item_?list|order_?goods|sku_?list/i.test(pathKey);
 
   const name =
     node.name ||
@@ -112,10 +124,10 @@ function collectFromJson(node, out, depth = 0) {
     node.salePrice ??
     node.sale_price?.amount ??
     node.sale_price ??
-    node.retailPrice?.amount ??
-    node.retailPrice ??
     node.unit_price ??
-    node.price;
+    node.price ??
+    node.retailPrice?.amount ??
+    node.retailPrice;
 
   const currency =
     offers?.priceCurrency ||
@@ -133,25 +145,32 @@ function collectFromJson(node, out, depth = 0) {
     '';
 
   const parsed = parsePrice(rawPrice);
-  if (name && parsed) {
+  const looksLikeProduct = Boolean(name && parsed && (image || variant || node.goods_id || node.goodsId));
+
+  if (isCartContext && looksLikeProduct) {
+    const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
     out.push({
       name: String(name).trim().slice(0, 140),
       variant: String(variant || '').trim().slice(0, 80),
-      quantity: Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1),
+      quantity: Math.min(qty, 50),
       priceUsd: normalizePriceToUsd(parsed, currency),
       image: typeof image === 'string' ? image : ''
     });
   }
 
-  for (const val of Object.values(node)) {
-    if (val && typeof val === 'object') collectFromJson(val, out, depth + 1);
+  for (const [k, val] of Object.entries(node)) {
+    if (isRecommendationKey(k)) continue;
+    if (val && typeof val === 'object') {
+      const nextKey = pathKey ? `${pathKey}.${k}` : k;
+      collectCartItemsFromJson(val, out, depth + 1, nextKey, allowAny);
+    }
   }
 }
 
 function dedupeItems(items) {
   const seen = new Set();
   return items.filter((item) => {
-    const key = `${item.name.toLowerCase()}|${item.priceUsd}|${item.variant.toLowerCase()}`;
+    const key = `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -233,9 +252,9 @@ app.post('/scrape', async (req, res) => {
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
 
-    const interceptedItems = [];
+    const cartJsonCandidates = [];
+    const fallbackJsonCandidates = [];
     const apiUrls = [];
-    let hitLogsCount = 0;
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -248,33 +267,23 @@ app.post('/scrape', async (req, res) => {
     page.on('response', async (response) => {
       const reqUrl = response.url();
       const contentType = response.headers()['content-type'] || '';
+      const isCartApi = /cart\/share|share_cart|share\/detail|group_detail/i.test(reqUrl);
       const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
 
       if (!contentType.includes('application/json') && !isInterestingUrl) return;
+      if (apiUrls.length < 25) apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
 
-      if (apiUrls.length < 25) {
-        apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
-      }
-
-      if (isInterestingUrl && response.status() === 200 && hitLogsCount < 8) {
-        try {
-          const txt = await response.text();
-          if (
-            txt &&
-            txt.length < 200000 &&
-            (txt.includes('goods') || txt.includes('share') || txt.includes('group_id'))
-          ) {
-            hitLogsCount += 1;
-            console.log('[worker] hit:', reqUrl.slice(0, 120), txt.slice(0, 400));
-          }
-        } catch {
-          // تجاهل الاستجابات غير القابلة للقراءة كنص
-        }
-      }
+      if (response.status() !== 200) return;
 
       try {
         const json = await response.json();
-        collectFromJson(json, interceptedItems);
+        if (isCartApi) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, 'cart_share', true);
+        } else if (/share|cart/i.test(reqUrl)) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, reqUrl, false);
+        } else {
+          collectCartItemsFromJson(json, fallbackJsonCandidates, 0, reqUrl, false);
+        }
       } catch {
         // تجاهل الاستجابات غير القابلة للتحليل كـ JSON
       }
@@ -291,9 +300,13 @@ app.post('/scrape', async (req, res) => {
     const domData = await safeEvaluateDom(page);
 
     const domItems = [];
-    for (const ld of domData.ldScripts) collectFromJson(ld, domItems);
+    for (const ld of domData.ldScripts) {
+      collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
+    }
 
-    let items = dedupeItems([...interceptedItems, ...domItems]);
+    let items = dedupeItems(
+      cartJsonCandidates.length ? cartJsonCandidates : [...domItems, ...fallbackJsonCandidates]
+    );
 
     if (!items.length && (domData.ogTitle || domData.ogImage || domData.imgs.length)) {
       const priceMatch = await page.evaluate(() => {
