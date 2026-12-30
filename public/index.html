@@ -126,6 +126,34 @@
             box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25);
         }
 
+        /* Shake animation for invalid link / product link */
+        @keyframes inputShake {
+            0%, 100% { transform: translateX(0); }
+            18% { transform: translateX(-8px); }
+            36% { transform: translateX(8px); }
+            54% { transform: translateX(-6px); }
+            72% { transform: translateX(6px); }
+            90% { transform: translateX(-3px); }
+        }
+        .input-shake {
+            animation: inputShake 0.46s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+            border-color: rgba(251, 146, 60, 0.95) !important;
+            box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.28) !important;
+        }
+
+        /* Smooth page & section fade-in on first load / refresh */
+        @keyframes pageFadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .page-fade-in {
+            animation: pageFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .fade-stagger {
+            opacity: 0;
+            animation: pageFadeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
         .qty-value {
             display: inline-block;
             min-width: 1.5rem;
@@ -236,30 +264,30 @@
         </svg>
     </template>
 
-    <div class="relative z-10">
+    <div class="relative z-10 page-fade-in">
         <!-- Main Header (Home View) -->
         <header id="mainHeader" class="sticky top-0 z-40 liquid-card border-x-0 border-t-0">
             <div class="max-w-3xl mx-auto px-4 pt-3 pb-1 space-y-1">
-                <div class="flex items-center justify-between gap-3">
-                    <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 min-w-0 group">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 min-w-0 group">
                         <img id="storeAvatar" alt="Noor Al-Shams Avatar"
-                            class="w-12 h-12 rounded-full object-cover ring-2 ring-purple-300/70 shadow-lg shrink-0 bg-purple-950 transition-transform group-hover:scale-105">
+                            class="w-11 h-11 rounded-full object-cover ring-2 ring-purple-300/70 shadow-lg shrink-0 bg-purple-950 transition-transform group-hover:scale-105">
                         <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white truncate">Noor Al-Shams Store</h1>
-                                <span class="text-amber-300 text-xs">❄️</span>
+                            <div class="flex items-center gap-1">
+                                <h1 class="font-extrabold text-sm sm:text-lg tracking-tight text-white truncate">Noor Al-Shams Store</h1>
+                                <span class="text-amber-300 text-xs shrink-0">❄️</span>
                             </div>
-                            <p class="text-xs text-purple-200/80 truncate" dir="ltr">@noor.store102</p>
+                            <p class="text-[11px] sm:text-xs text-purple-200/80 truncate" dir="ltr">@noor.store102</p>
                         </div>
                     </a>
 
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" onclick="openSavedCartsModal()" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openSavedCartsModal()" class="liquid-btn px-2.5 sm:px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
                             <i class="fa-solid fa-bookmark text-amber-300"></i>
-                            <span>السلات المحفوظة</span>
+                            <span class="hidden sm:inline">السلات المحفوظة</span>
                             <span id="savedCountBadge" class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px]">0</span>
                         </button>
-                        <button type="button" onclick="openModal('installModal')" class="liquid-btn px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
+                        <button type="button" onclick="openModal('installModal')" class="liquid-btn px-2.5 sm:px-3 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5">
                             <i class="fa-solid fa-mobile-screen-button text-purple-200"></i>
                             <span class="hidden sm:inline">تثبيت كتطبيق</span>
                         </button>
@@ -285,7 +313,7 @@
             </div>
         </header>
 
-        <!-- Compact Glass Header (Cart View Only: Back button + Clickable store name -> Instagram) -->
+        <!-- Compact Glass Header (Cart View Only) -->
         <header id="cartTopBar" class="hidden sticky top-0 z-40 liquid-card border-x-0 border-t-0">
             <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2 min-w-0">
@@ -305,9 +333,9 @@
 
         <main class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-6">
             <!-- HOME VIEW -->
-            <div id="homeView" class="space-y-6 smooth-reveal">
-                <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5">
-                    <div class="snowman-mascot w-20 h-24 absolute -top-7 left-3 sm:left-6 select-none pointer-events-none" data-snowman-slot aria-hidden="true"></div>
+            <div id="homeView" class="space-y-6">
+                <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5 fade-stagger" style="animation-delay:0.06s">
+                    <div class="snowman-mascot w-16 h-20 sm:w-20 sm:h-24 absolute top-2 left-3 sm:left-6 select-none pointer-events-none opacity-90" data-snowman-slot aria-hidden="true"></div>
 
                     <div class="text-center space-y-2 pt-1">
                         <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
@@ -337,7 +365,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
+                        <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border font-bold"></div>
                     </div>
 
                     <div id="manualFallbackBox" class="hidden rounded-2xl p-4 bg-amber-500/10 border border-amber-300/30 space-y-3">
@@ -355,7 +383,7 @@
                 </section>
 
                 <!-- Rotating SHEIN Trivia Box -->
-                <section class="liquid-card rounded-3xl p-4 sm:p-5 flex items-center gap-3.5 border-amber-300/25">
+                <section class="liquid-card rounded-3xl p-4 sm:p-5 flex items-center gap-3.5 border-amber-300/25 fade-stagger" style="animation-delay:0.14s">
                     <div class="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 text-lg shrink-0">
                         <i class="fa-solid fa-sparkles"></i>
                     </div>
@@ -368,7 +396,7 @@
                 </section>
 
                 <!-- Trust Badges -->
-                <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 fade-stagger" style="animation-delay:0.22s">
                     <div class="liquid-card rounded-2xl p-3.5 text-center space-y-1">
                         <i class="fa-solid fa-truck-fast text-sky-300 text-lg"></i>
                         <p class="text-xs font-extrabold text-white">الشحن مجاني بالكامل</p>
@@ -392,7 +420,7 @@
                 </section>
 
                 <!-- 5 Interactive FAQs -->
-                <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-4">
+                <section class="liquid-card rounded-[28px] p-5 sm:p-7 space-y-4 fade-stagger" style="animation-delay:0.3s">
                     <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
                         <i class="fa-regular fa-circle-question text-purple-300"></i>
                         الأسئلة الشائعة
@@ -461,7 +489,7 @@
                 </section>
 
                 <!-- Social Links -->
-                <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 fade-stagger" style="animation-delay:0.38s">
                     <a href="https://wa.me/9647756135907" target="_blank" rel="noopener noreferrer" class="liquid-card liquid-btn rounded-2xl p-4 flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="w-11 h-11 rounded-2xl bg-emerald-500/25 border border-emerald-300/35 flex items-center justify-center text-emerald-300 text-xl">
@@ -489,13 +517,13 @@
                     </a>
                 </section>
 
-                <footer class="text-center text-xs text-purple-200/65 pb-4 space-y-1">
+                <footer class="text-center text-xs text-purple-200/65 pb-4 space-y-1 fade-stagger" style="animation-delay:0.44s">
                     <p class="font-bold text-purple-100">Noor Al-Shams Store • متجر مستقل للوساطة والشحن من شي إن</p>
                     <p>سعر الصرف 1,450 د.ع • غير تابع رسمياً لشركة SHEIN.</p>
                 </footer>
             </div>
 
-            <!-- CART VIEW: Matching Purple Liquid Glass + Christmas Snowman -->
+            <!-- CART VIEW -->
             <section id="cartItemsSection" class="hidden space-y-5 smooth-reveal">
                 <div class="relative liquid-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-emerald-300/25">
                     <div class="snowman-mascot w-16 h-20 absolute -top-7 left-3 select-none pointer-events-none" data-snowman-slot aria-hidden="true"></div>
@@ -597,7 +625,7 @@
         </main>
     </div>
 
-    <!-- Bottom Sticky Bar (Glass Christmas Theme + Next + New Cart on left) -->
+    <!-- Bottom Sticky Bar -->
     <div id="stickyBottomBar" class="hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-3 pointer-events-none">
         <div class="max-w-3xl mx-auto liquid-card rounded-2xl px-4 py-3 border-white/25 pointer-events-auto space-y-2.5">
             <div class="flex items-end justify-between gap-3">
@@ -852,17 +880,45 @@
         }
         function toggleFaq(btn) { btn.closest('.faq-item').classList.toggle('open'); }
 
+        function shakeInput() {
+            const input = document.getElementById('cartUrlInput');
+            if (!input) return;
+            input.classList.remove('input-shake');
+            void input.offsetWidth;
+            input.classList.add('input-shake');
+            setTimeout(() => input.classList.remove('input-shake'), 520);
+        }
+
         function showFeedback(msg, type = 'info') {
             const box = document.getElementById('calcFeedback');
             const styles = {
                 info: 'bg-sky-500/15 border-sky-300/35 text-sky-100',
-                warn: 'bg-amber-500/15 border-amber-300/35 text-amber-100',
+                warn: 'bg-orange-500/20 border-orange-400/60 text-orange-200',
                 error: 'bg-rose-500/15 border-rose-300/35 text-rose-100',
                 ok: 'bg-emerald-500/15 border-emerald-300/35 text-emerald-100'
             };
-            box.className = `text-xs rounded-2xl px-3.5 py-2.5 border ${styles[type] || styles.info}`;
+            box.className = `text-xs rounded-2xl px-3.5 py-2.5 border font-bold ${styles[type] || styles.info}`;
             box.textContent = msg;
             box.classList.remove('hidden');
+            if (type === 'warn') shakeInput();
+        }
+
+        function extractSheinUrl(rawText) {
+            const text = String(rawText || '').trim();
+            if (!text) return '';
+
+            // Join split SHEIN onelink lines like:
+            // https://onelink.shein.com/65\n/6cuw7qm00qyq?shc=2_RzJwu6nnL0E
+            const joined = text.replace(/(https?:\/\/[^\s]+)\s*\r?\n\s*(\/[^\s]+)/gi, '$1$2');
+            const matches = joined.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+            if (!matches.length) return '';
+
+            const clean = matches[0].replace(/[),.;!?]+$/, '');
+            return clean.replace(/\s+/g, '');
+        }
+
+        function isProductOnlyUrl(url) {
+            return /-p-\d+/i.test(url) || /\/goods-p-/i.test(url) || (/\.html(\?|$)/i.test(url) && !/cart\/share/i.test(url));
         }
 
         function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
@@ -983,30 +1039,49 @@
         }
 
         function handleAutoPaste(e) {
-            const pasted = (e.clipboardData?.getData('text') || '').trim();
-            if (/^https?:\/\//i.test(pasted)) {
-                setTimeout(() => calculateCart(pasted), 60);
+            const pasted = e.clipboardData?.getData('text') || '';
+            const cleanUrl = extractSheinUrl(pasted);
+            if (cleanUrl) {
+                e.preventDefault();
+                const input = document.getElementById('cartUrlInput');
+                input.value = cleanUrl;
+                setTimeout(() => calculateCart(cleanUrl), 50);
             }
         }
 
         async function pasteSilentAndCalculate() {
             const input = document.getElementById('cartUrlInput');
             try {
-                const text = (await navigator.clipboard.readText()).trim();
-                if (text) {
-                    input.value = text;
-                    calculateCart(text);
-                    return;
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const text = await navigator.clipboard.readText();
+                    const cleanUrl = extractSheinUrl(text);
+                    if (cleanUrl) {
+                        input.value = cleanUrl;
+                        calculateCart(cleanUrl);
+                        return;
+                    }
                 }
             } catch (_) {}
+
+            // Fallback when browser blocks clipboard API (e.g. non-HTTPS / permission)
+            input.value = '';
             input.focus();
-            showFeedback('الصقي الرابط داخل الحقل ليبدأ الحساب.', 'info');
+            showFeedback('اضغطي لصق داخل المربع وسيبدأ الحساب تلقائياً.', 'info');
         }
 
         async function calculateCart(overrideUrl) {
-            const url = (overrideUrl || document.getElementById('cartUrlInput').value).trim();
-            if (!url) {
-                showFeedback('لطفاً الصقي رابط مشاركة سلة شي إن أولاً.', 'warn');
+            const input = document.getElementById('cartUrlInput');
+            const raw = overrideUrl || input.value;
+            const url = extractSheinUrl(raw) || String(raw || '').trim();
+
+            if (!url || !/^https?:\/\//i.test(url)) {
+                showFeedback('ضع رابط السلة كامله وليس منتج واحد !', 'warn');
+                return;
+            }
+            input.value = url;
+
+            if (isProductOnlyUrl(url)) {
+                showFeedback('ضع رابط السلة كامله وليس منتج واحد !', 'warn');
                 return;
             }
 
@@ -1019,12 +1094,22 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.success || !Array.isArray(data.items) || !data.items.length) {
-                    document.getElementById('manualFallbackBox').classList.remove('hidden');
-                    showFeedback(data.error || 'تعذر قراءة السلة تلقائياً، يمكنك استخدام الحساب اليدوي بالأسفل.', 'warn');
+                    const isProductErr =
+                        data.code === 'SHEIN_PROTECTED' ||
+                        isProductOnlyUrl(data.resolvedUrl || '') ||
+                        /product|single/i.test(data.error || '');
+
+                    if (isProductErr) {
+                        showFeedback('ضع رابط السلة كامله وليس منتج واحد !', 'warn');
+                    } else {
+                        document.getElementById('manualFallbackBox').classList.remove('hidden');
+                        showFeedback(data.error || 'تعذر قراءة السلة تلقائياً، يمكنك استخدام الحساب اليدوي بالأسفل.', 'error');
+                    }
                     return;
                 }
 
                 document.getElementById('manualFallbackBox').classList.add('hidden');
+                document.getElementById('calcFeedback').classList.add('hidden');
                 currentCart = {
                     id: null,
                     title: `سلة ${new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}`,
@@ -1052,10 +1137,11 @@
                 showFeedback('أدخلي سعر السلة بالدولار بشكل صحيح.', 'warn');
                 return;
             }
+            const cleanUrl = extractSheinUrl(document.getElementById('cartUrlInput').value) || document.getElementById('cartUrlInput').value.trim();
             currentCart = {
                 id: null,
                 title: `سلة يدوية (${qty} قطعة)`,
-                url: document.getElementById('cartUrlInput').value.trim(),
+                url: cleanUrl,
                 items: [{ name: 'سلة شي إن (حساب يدوي)', quantity: qty, priceUsd: usd, image: '' }],
                 totalUsd: usd,
                 exchangeRate: DEFAULT_RATE
@@ -1157,7 +1243,7 @@
             const rate = currentCart.exchangeRate || DEFAULT_RATE;
             const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
             const totalIqd = Math.round(totalUsd * rate);
-            const cartLink = (currentCart.url || document.getElementById('cartUrlInput').value || '').trim();
+            const cartLink = extractSheinUrl(currentCart.url || document.getElementById('cartUrlInput').value) || (currentCart.url || '').trim();
 
             const addressParts = [phoneMain, phoneBackup, governorate, area, landmark, notes, instaUser ? `IG: ${instaUser}` : ''].filter(Boolean);
 
