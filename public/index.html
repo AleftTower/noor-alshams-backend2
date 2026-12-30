@@ -381,7 +381,7 @@
                 <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5 fade-stagger" style="animation-delay:0.06s">
                     <div class="snowman-mascot w-16 h-20 sm:w-20 sm:h-24 absolute top-2 left-3 sm:left-6 select-none pointer-events-none opacity-90" data-snowman-slot aria-hidden="true"></div>
 
-                    <div class="text-center space-y-2.5 pt-1 pr-0 sm:pr-0">
+                    <div class="text-center space-y-2.5 pt-1">
                         <div class="flex flex-wrap items-center justify-center gap-2">
                             <div class="pulse-badge inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
                                 <i class="fa-solid fa-tree text-emerald-300"></i>
@@ -780,31 +780,43 @@
         </div>
     </div>
 
-    <!-- 3-Stage Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
-        <div class="modal-panel relative liquid-card rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4">
+    <!-- Single-Stage Purple Christmas Loading Overlay (No Loop) -->
+    <div id="loadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="modal-panel relative rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4 border border-purple-300/35 shadow-[0_24px_60px_rgba(88,28,135,0.55)]"
+             style="background: linear-gradient(155deg, rgba(88, 28, 135, 0.72), rgba(30, 14, 62, 0.88)); backdrop-filter: blur(24px) saturate(165%);">
             <svg class="santa-hat" viewBox="0 0 120 96" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M18 76C26 36 58 14 96 28L104 72L18 76Z" fill="#e11d48"/>
                 <path d="M36 68C48 44 70 30 98 36L102 70L36 68Z" fill="#be123c" opacity="0.45"/>
                 <rect x="12" y="66" width="96" height="20" rx="10" fill="#ffffff"/>
                 <circle cx="101" cy="29" r="11" fill="#ffffff"/>
             </svg>
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-500/20 border border-rose-300/35 flex items-center justify-center text-2xl text-rose-200">
-                <i class="fa-solid fa-bag-shopping animate-bounce"></i>
+
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-purple-400/20 border border-purple-200/35 flex items-center justify-center text-2xl text-purple-100 shadow-inner">
+                <i class="fa-solid fa-snowflake animate-spin" style="animation-duration: 5s;"></i>
             </div>
+
             <div class="space-y-1">
-                <h3 id="stageTitle" class="text-lg font-extrabold text-white">نقرأ القطع واحدة واحدة</h3>
-                <p id="stageSubtitle" class="text-xs text-purple-200/80">المرحلة 1 من 3 • فك رابط السلة</p>
+                <h3 id="stageTitle" class="text-lg font-extrabold text-white">جاري قراءة سلتج...</h3>
+                <p id="stageSubtitle" class="text-xs text-purple-200/85">نرتب القطع والأسعار بأجواء الكرسمس</p>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-                <div id="stageBar1" class="h-2 rounded-full bg-sky-400 transition-all"></div>
-                <div id="stageBar2" class="h-2 rounded-full bg-white/20 transition-all"></div>
-                <div id="stageBar3" class="h-2 rounded-full bg-white/20 transition-all"></div>
+
+            <div class="space-y-1.5 text-right">
+                <div class="flex items-center justify-between text-[11px] font-bold text-purple-100/90">
+                    <span>تقدم الحساب</span>
+                    <span id="loadingPercentText" dir="ltr">0%</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-purple-950/80 border border-purple-200/20 overflow-hidden p-0.5">
+                    <div id="loadingProgressBar"
+                         class="h-full rounded-full transition-[width] duration-300 ease-out"
+                         style="width: 0%; background: linear-gradient(90deg, #a855f7, #d8b4fe, #f472b6);"></div>
+                </div>
             </div>
-            <div class="rounded-2xl bg-purple-950/55 border border-white/15 p-3 text-xs text-purple-100/90 leading-relaxed">
+
+            <div class="rounded-2xl bg-purple-950/60 border border-purple-200/20 p-3 text-xs text-purple-100/90 leading-relaxed">
                 <i class="fa-regular fa-lightbulb text-amber-300 ml-1"></i>
                 <span id="loadingTipText">القطع اللي باقي منها قليل تنفد بسرعة، فلا تأخّر تثبيت الطلب.</span>
             </div>
+
             <p class="text-[11px] text-purple-200/70">خلّي الصفحة مفتوحة، السعر يظهر هنا.</p>
         </div>
     </div>
@@ -981,14 +993,33 @@
             if (el) el.textContent = triviaList[triviaIdx];
         }, 5000);
 
-        let loadingTimer = null;
-        const stages = [
-            { title: 'نقرأ القطع واحدة واحدة', sub: 'المرحلة 1 من 3 • فك رابط السلة', tip: 'القطع اللي باقي منها قليل تنفد بسرعة، فلا تأخّر تثبيت الطلب.', bar: 1 },
-            { title: 'نحسب الأسعار والعروض', sub: 'المرحلة 2 من 3 • مطابقة الأسعار بالدولار', tip: 'الشحن الدولي مجاني بالكامل وتوصيل المحافظات 5,000 د.ع فقط.', bar: 2 },
-            { title: 'نرتب سلتج بالكرسمس', sub: 'المرحلة 3 من 3 • تحويل السعر إلى 1,450 د.ع', tip: 'تگدرين تعدلين الكميات بسهولة قبل إرسال الطلب للواتساب.', bar: 3 }
-        ];
+        let loadingRaf = null;
+        let loadingProgress = 0;
+        let loadingFinished = false;
+
+        function setProgressUi(pct) {
+            const clamped = Math.max(0, Math.min(100, pct));
+            const bar = document.getElementById('loadingProgressBar');
+            const txt = document.getElementById('loadingPercentText');
+            if (bar) bar.style.width = `${clamped.toFixed(1)}%`;
+            if (txt) txt.textContent = `${Math.round(clamped)}%`;
+        }
 
         function showLoading() {
+            cancelAnimationFrame(loadingRaf);
+            loadingProgress = 4;
+            loadingFinished = false;
+            setProgressUi(loadingProgress);
+
+            const tips = [
+                'القطع اللي باقي منها قليل تنفد بسرعة، فلا تأخّر تثبيت الطلب.',
+                'الشحن الدولي مجاني بالكامل وتوصيل المحافظات 5,000 د.ع فقط.',
+                'تگدرين تعدلين الكميات بسهولة قبل إرسال الطلب للواتساب.'
+            ];
+            document.getElementById('stageTitle').textContent = 'جاري قراءة سلتج...';
+            document.getElementById('stageSubtitle').textContent = 'نرتب القطع والأسعار بأجواء الكرسمس';
+            document.getElementById('loadingTipText').textContent = tips[Math.floor(Math.random() * tips.length)];
+
             const overlay = document.getElementById('loadingOverlay');
             overlay.classList.remove('hidden');
             overlay.classList.add('flex', 'modal-backdrop-open');
@@ -998,28 +1029,35 @@
                 void panel.offsetWidth;
                 panel.classList.add('modal-panel-open');
             }
-            let idx = 0;
-            const applyStage = () => {
-                const s = stages[idx % stages.length];
-                document.getElementById('stageTitle').textContent = s.title;
-                document.getElementById('stageSubtitle').textContent = s.sub;
-                document.getElementById('loadingTipText').textContent = s.tip;
-                [1, 2, 3].forEach((n) => {
-                    const bar = document.getElementById(`stageBar${n}`);
-                    bar.className = `h-2 rounded-full transition-all ${n <= s.bar ? 'bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-300' : 'bg-white/20'}`;
-                });
-                idx++;
+
+            let lastTime = performance.now();
+            const tick = (now) => {
+                if (loadingFinished) return;
+                const dt = Math.min(0.1, (now - lastTime) / 1000);
+                lastTime = now;
+
+                const remaining = 92 - loadingProgress;
+                if (remaining > 0.1) {
+                    loadingProgress += remaining * Math.min(1, dt * 0.22);
+                    setProgressUi(loadingProgress);
+                }
+                loadingRaf = requestAnimationFrame(tick);
             };
-            applyStage();
-            clearInterval(loadingTimer);
-            loadingTimer = setInterval(applyStage, 1100);
+            loadingRaf = requestAnimationFrame(tick);
         }
 
         function hideLoading() {
-            clearInterval(loadingTimer);
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex', 'modal-backdrop-open');
+            loadingFinished = true;
+            cancelAnimationFrame(loadingRaf);
+            setProgressUi(100);
+            document.getElementById('stageTitle').textContent = 'اكتملت قراءة السلة';
+            document.getElementById('stageSubtitle').textContent = 'نفتح تفاصيل السلة الآن...';
+
+            setTimeout(() => {
+                const overlay = document.getElementById('loadingOverlay');
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex', 'modal-backdrop-open');
+            }, 260);
         }
 
         function openModal(id) {
@@ -1301,7 +1339,7 @@
             input.value = url;
 
             if (isProductOnlyUrl(url)) {
-                showFeedback('ضع رابط السلة كامله وليس منتج واحد !', 'warn');
+                showFeedback('ضعي رابط السلة اولا !', 'warn');
                 return;
             }
 
