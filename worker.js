@@ -59,10 +59,61 @@ function parsePrice(raw) {
     return Number.isFinite(raw) && raw > 0 && raw < 50000 ? raw : null;
   }
   if (typeof raw !== 'string') return null;
-  const match = raw.replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
+  const cleaned = raw.replace(/,/g, '').trim();
+  const match = cleaned.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
   if (!match) return null;
   const val = parseFloat(match[1]);
   return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
+}
+
+function detectCurrencyFromNode(node, fallback = 'USD') {
+  const rawCurr =
+    node?.currency ||
+    node?.currency_code ||
+    node?.currencyCode ||
+    node?.priceCurrency ||
+    node?.salePrice?.currency ||
+    node?.sale_price?.currency ||
+    '';
+
+  const txt = String(rawCurr || fallback).toUpperCase().trim();
+  if (/KWD|KD|د\.ك/i.test(txt)) return 'KWD';
+  if (/SAR|ر\.س/i.test(txt)) return 'SAR';
+  if (/AED|د\.إ/i.test(txt)) return 'AED';
+  if (/QAR|ر\.ق/i.test(txt)) return 'QAR';
+  if (/BHD|د\.ب/i.test(txt)) return 'BHD';
+  return 'USD';
+}
+
+function pickSalePriceRaw(node) {
+  const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+
+  const candidates = [
+    node?.unit_price,
+    node?.current_price,
+    node?.currentPrice,
+    node?.sale_price?.amount,
+    node?.sale_price,
+    node?.salePrice?.amount,
+    node?.salePrice,
+    node?.promotion_price,
+    node?.promotionPrice,
+    offers?.price,
+    node?.price
+  ];
+
+  for (const c of candidates) {
+    if (c !== undefined && c !== null && c !== '') {
+      const parsed = parsePrice(c);
+      if (parsed !== null) return { amount: parsed, source: 'sale/current' };
+    }
+  }
+
+  const fallbackRaw = node?.retailPrice?.amount ?? node?.retailPrice ?? node?.retail_price;
+  const fallbackParsed = parsePrice(fallbackRaw);
+  if (fallbackParsed !== null) return { amount: fallbackParsed, source: 'retail_fallback' };
+
+  return null;
 }
 
 function normalizePriceToUsd(amount, currency = 'USD') {
@@ -77,7 +128,15 @@ function normalizePriceToUsd(amount, currency = 'USD') {
     BHD: 2.65
   };
   const factor = rates[code] ?? 1;
-  return Number((amount * factor).toFixed(2));
+  let usd = amount * factor;
+
+  // حماية ضد تضخم الأسعار الناتج عن أرقام مخزنة بالسنت أو مضاعفة x10 على قطع بسيطة
+  if (code === 'USD' && usd > 500) {
+    const scaled = usd / 100;
+    if (scaled >= 1 && scaled <= 500) usd = scaled;
+  }
+
+  return Number(usd.toFixed(2));
 }
 
 function isRecommendationKey(key = '') {
@@ -117,24 +176,9 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     node.thumbnail ||
     (Array.isArray(node.images) ? node.images[0] : '');
 
-  const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers;
-  const rawPrice =
-    offers?.price ??
-    node.salePrice?.amount ??
-    node.salePrice ??
-    node.sale_price?.amount ??
-    node.sale_price ??
-    node.unit_price ??
-    node.price ??
-    node.retailPrice?.amount ??
-    node.retailPrice;
-
-  const currency =
-    offers?.priceCurrency ||
-    node.currency ||
-    node.salePrice?.currency ||
-    node.sale_price?.currency ||
-    'USD';
+  const picked = pickSalePriceRaw(node);
+  const currency = detectCurrencyFromNode(node, 'USD');
+  const parsed = picked?.amount ?? null;
 
   const variant =
     node.variant ||
@@ -144,17 +188,22 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     node.size ||
     '';
 
-  const parsed = parsePrice(rawPrice);
-  const looksLikeProduct = Boolean(name && parsed && (image || variant || node.goods_id || node.goodsId));
+  const looksLikeProduct = Boolean(
+    name && parsed && (image || variant || node.goods_id || node.goodsId)
+  );
 
   if (isCartContext && looksLikeProduct) {
     const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
+    const normalizedUsd = normalizePriceToUsd(parsed, currency);
     out.push({
       name: String(name).trim().slice(0, 140),
       variant: String(variant || '').trim().slice(0, 80),
       quantity: Math.min(qty, 50),
-      priceUsd: normalizePriceToUsd(parsed, currency),
-      image: typeof image === 'string' ? image : ''
+      priceUsd: normalizedUsd,
+      image: typeof image === 'string' ? image : '',
+      _rawPrice: parsed,
+      _currency: currency,
+      _priceSource: picked?.source || 'unknown'
     });
   }
 
@@ -169,12 +218,14 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
 
 function dedupeItems(items) {
   const seen = new Set();
-  return items.filter((item) => {
-    const key = `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return items
+    .filter((item) => {
+      const key = `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(({ _rawPrice, _currency, _priceSource, ...clean }) => clean);
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -304,9 +355,22 @@ app.post('/scrape', async (req, res) => {
       collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
     }
 
-    let items = dedupeItems(
-      cartJsonCandidates.length ? cartJsonCandidates : [...domItems, ...fallbackJsonCandidates]
+    const rawPool = cartJsonCandidates.length
+      ? cartJsonCandidates
+      : [...domItems, ...fallbackJsonCandidates];
+
+    console.log(
+      '[worker] raw prices debug:',
+      rawPool.slice(0, 10).map((x) => ({
+        name: x.name.slice(0, 28),
+        raw: x._rawPrice,
+        cur: x._currency,
+        src: x._priceSource,
+        usd: x.priceUsd
+      }))
     );
+
+    const items = dedupeItems(rawPool);
 
     if (!items.length && (domData.ogTitle || domData.ogImage || domData.imgs.length)) {
       const priceMatch = await page.evaluate(() => {
@@ -324,15 +388,13 @@ app.post('/scrape', async (req, res) => {
               ? 'AED'
               : 'USD';
 
-        items = [
-          {
-            name: domData.ogTitle || domData.imgs[0]?.alt || 'منتج من SHEIN',
-            variant: '',
-            quantity: 1,
-            priceUsd: normalizePriceToUsd(priceMatch.amount, currency),
-            image: domData.ogImage || domData.imgs[0]?.src || ''
-          }
-        ];
+        items.push({
+          name: domData.ogTitle || domData.imgs[0]?.alt || 'منتج من SHEIN',
+          variant: '',
+          quantity: 1,
+          priceUsd: normalizePriceToUsd(priceMatch.amount, currency),
+          image: domData.ogImage || domData.imgs[0]?.src || ''
+        });
       }
     }
 
