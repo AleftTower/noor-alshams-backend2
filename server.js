@@ -5,7 +5,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const EXCHANGE_RATE = 1450;
 
-// معاملات تحويل تقريبية للعرض فقط في حال لم يكن السعر بالدولار
+// معاملات تحويل تقريبية للعرض فقط إذا لم يكن السعر بالدولار
 const CURRENCY_TO_USD = {
   USD: 1,
   KWD: 3.25,
@@ -43,6 +43,14 @@ function decodeHtmlEntities(str = '') {
     .trim();
 }
 
+function safeDecodeComponent(val = '') {
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val;
+  }
+}
+
 function normalizeImageUrl(img, baseUrl) {
   if (!img || typeof img !== 'string') return '';
   const clean = decodeHtmlEntities(img).replace(/\\\//g, '/');
@@ -69,8 +77,62 @@ function toUsd(price, currency = 'USD') {
   return Number((price * factor).toFixed(2));
 }
 
-async function resolveFinalUrl(inputUrl) {
-  let current = inputUrl;
+function extractUrlParamRedirect(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    const keys = ['af_web_dp', 'af_dp', 'redirect_url', 'redirectUrl', 'url', 'target', 'deep_link_value'];
+    for (const key of keys) {
+      const val = parsed.searchParams.get(key);
+      if (!val) continue;
+      const decoded = safeDecodeComponent(val).trim();
+      if (/^https?:\/\//i.test(decoded) && isAllowedUrl(decoded)) {
+        return decoded;
+      }
+    }
+  } catch {
+    // تجاهل الروابط غير القابلة للتحليل
+  }
+  return '';
+}
+
+function extractRedirectFromHtml(html, baseUrl) {
+  if (!html) return '';
+
+  // 1) meta refresh
+  const metaRefresh = html.match(
+    /<meta[^>]+http-equiv=["']refresh["'][^>]*content=["'][^;]*;\s*url=([^"']+)["']/i
+  );
+  if (metaRefresh?.[1]) {
+    try {
+      const target = new URL(decodeHtmlEntities(metaRefresh[1]).trim(), baseUrl).toString();
+      if (isAllowedUrl(target)) return target;
+    } catch {
+      // تجاهل
+    }
+  }
+
+  // 2) روابط مضمّنة في السكربتات أو السمات (مثل af_web_dp / redirectUrl)
+  const paramMatch = html.match(
+    /(?:af_web_dp|af_dp|redirect_?url|deeplink|web_url)["']?\s*[:=]\s*["'](https?:\/\/[^"'\s<>]+)["']/i
+  );
+  if (paramMatch?.[1]) {
+    const decoded = safeDecodeComponent(decodeHtmlEntities(paramMatch[1]));
+    if (isAllowedUrl(decoded)) return decoded;
+  }
+
+  // 3) أي رابط مباشر إلى shein.* داخل HTML الوسيط
+  const sheinHref = html.match(
+    /https?:\/\/(?:[a-z0-9-]+\.)?shein\.[a-z.]+\/[^\s"'<>)]+/i
+  );
+  if (sheinHref?.[0]) {
+    const cleaned = decodeHtmlEntities(sheinHref[0]);
+    if (isAllowedUrl(cleaned)) return cleaned;
+  }
+
+  return '';
+}
+
+async function fetchWithHeaders(url) {
   const headers = {
     'User-Agent':
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
@@ -79,14 +141,29 @@ async function resolveFinalUrl(inputUrl) {
     'Cookie': 'region=US; currency=USD; site=us'
   };
 
-  for (let i = 0; i < 6; i++) {
-    const res = await fetch(current, {
-      method: 'GET',
-      redirect: 'manual',
-      headers,
-      signal: AbortSignal.timeout(10000)
-    });
+  return fetch(url, {
+    method: 'GET',
+    redirect: 'manual',
+    headers,
+    signal: AbortSignal.timeout(10000)
+  });
+}
 
+async function resolveFinalUrl(inputUrl) {
+  let current = extractUrlParamRedirect(inputUrl) || inputUrl;
+  const visited = new Set();
+  let lastStatus = 0;
+  let lastHtml = '';
+
+  for (let i = 0; i < 8; i++) {
+    if (visited.has(current)) {
+      console.log(`[SHEIN loop-stop] already visited ${current}`);
+      break;
+    }
+    visited.add(current);
+
+    const res = await fetchWithHeaders(current);
+    lastStatus = res.status;
     const location = res.headers.get('location');
     const contentType = res.headers.get('content-type') || '';
     console.log(`[SHEIN hop ${i + 1}] status=${res.status} type=${contentType} url=${current}`);
@@ -97,11 +174,20 @@ async function resolveFinalUrl(inputUrl) {
     }
 
     const html = await res.text().catch(() => '');
-    console.log(`[SHEIN final] status=${res.status} htmlLen=${html.length}`);
+    lastHtml = html;
+    console.log(`[SHEIN page] status=${res.status} htmlLen=${html.length} url=${current}`);
+
+    const embeddedRedirect = extractRedirectFromHtml(html, current);
+    if (embeddedRedirect && !visited.has(embeddedRedirect)) {
+      console.log(`[SHEIN html-redirect] -> ${embeddedRedirect}`);
+      current = embeddedRedirect;
+      continue;
+    }
+
     return { finalUrl: current, html, status: res.status };
   }
 
-  return { finalUrl: current, html: '', status: 302 };
+  return { finalUrl: current, html: lastHtml, status: lastStatus };
 }
 
 function extractMetaTags(html, baseUrl) {
@@ -190,8 +276,9 @@ function collectItemsFromJsonNode(node, baseUrl, out, depth = 0) {
 function extractItemsFromJsonScripts(html, baseUrl) {
   const items = [];
 
-  // 1) JSON-LD
-  const ldMatches = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const ldMatches = [
+    ...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)
+  ];
   for (const m of ldMatches) {
     try {
       const parsed = JSON.parse(m[1].trim());
@@ -201,7 +288,6 @@ function extractItemsFromJsonScripts(html, baseUrl) {
     }
   }
 
-  // 2) كائنات JSON مضمّنة شائعة (مثل __NUXT__ / __INITIAL_STATE__ / gbRawData)
   const stateMatches = [
     ...html.matchAll(/(?:window\.__[A-Z0-9_]+__|gbRawData|goodsDetail)\s*=\s*(\{[\s\S]{20,200000}?\});?/g)
   ];
@@ -214,7 +300,6 @@ function extractItemsFromJsonScripts(html, baseUrl) {
     }
   }
 
-  // إزالة التكرار حسب الاسم والسعر
   const seen = new Set();
   return items.filter((item) => {
     const key = `${item.name.toLowerCase()}|${item.priceUsd}`;
@@ -237,11 +322,9 @@ function extractPricesFromHtml(html) {
 function extractProductsFromPage(html, baseUrl) {
   if (!html) return [];
 
-  // الأولوية 1: منتجات مهيكلة من JSON-LD أو بيانات الصفحة المضمّنة
   const jsonItems = extractItemsFromJsonScripts(html, baseUrl);
   if (jsonItems.length) return jsonItems;
 
-  // الأولوية 2: بيانات og/twitter مع أول سعر مقروء من الصفحة
   const meta = extractMetaTags(html, baseUrl);
   const prices = extractPricesFromHtml(html);
   if (prices.length && (meta.title || meta.image)) {
@@ -255,7 +338,6 @@ function extractProductsFromPage(html, baseUrl) {
     ];
   }
 
-  // الأولوية 3: سعر خام فقط بدون تفاصيل
   if (prices.length) {
     return [
       {
