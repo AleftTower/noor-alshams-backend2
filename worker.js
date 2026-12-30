@@ -3,8 +3,10 @@ const { chromium } = require('playwright');
 
 const app = express();
 const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
-const PROXY_URL = process.env.SCRAPER_PROXY_URL || '';
+const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
+const PROXY_URL = (process.env.SCRAPER_PROXY_URL || '').trim();
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 500;
 
 app.use(express.json({ limit: '512kb' }));
 
@@ -22,8 +24,15 @@ function getCached(key) {
 }
 
 function setCached(key, value) {
-  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-  if (cache.size > 500) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  }
+  cache.set(key, {
+    value,
+    expiresAt: Date.now() + CACHE_TTL_MS
+  });
+
+  while (cache.size > MAX_CACHE_ENTRIES) {
     const oldestKey = cache.keys().next().value;
     cache.delete(oldestKey);
   }
@@ -40,11 +49,15 @@ async function getBrowser() {
         '--disable-blink-features=AutomationControlled'
       ]
     };
+
     if (PROXY_URL) {
       launchOptions.proxy = { server: PROXY_URL };
     }
+
+    console.log('[worker] launching chromium...');
     browserPromise = chromium.launch(launchOptions).catch((err) => {
       browserPromise = null;
+      console.error('[worker] chromium launch failed:', err?.message || err);
       throw err;
     });
   }
@@ -52,11 +65,13 @@ async function getBrowser() {
 }
 
 function parsePrice(raw) {
-  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 && raw < 5000 ? raw : null;
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 && raw < 5000 ? raw : null;
+  }
   if (typeof raw !== 'string') return null;
-  const m = raw.replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
-  if (!m) return null;
-  const val = parseFloat(m[1]);
+  const match = raw.replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
+  if (!match) return null;
+  const val = parseFloat(match[1]);
   return Number.isFinite(val) && val > 0 && val < 5000 ? val : null;
 }
 
@@ -118,18 +133,39 @@ function dedupeItems(items) {
   });
 }
 
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    cacheSize: cache.size,
+    proxyConfigured: Boolean(PROXY_URL)
+  });
+});
+
 app.post('/scrape', async (req, res) => {
+  if (WORKER_TOKEN) {
+    const token = String(req.headers['x-worker-token'] || '').trim();
+    if (token !== WORKER_TOKEN) {
+      console.warn('[worker] unauthorized request');
+      return res.status(401).json({ success: false, error: 'Unauthorized worker token' });
+    }
+  }
+
   const url = String(req.body?.url || '').trim();
+  console.log('[worker] received:', url || '(empty)');
+
   if (!url) {
     return res.status(400).json({ success: false, error: 'Missing url' });
   }
 
   const cached = getCached(url);
   if (cached) {
+    console.log('[worker] cache hit:', { count: cached.items?.length || 0, totalUsd: cached.totalUsd });
     return res.json({ ...cached, cached: true });
   }
 
   let context;
+  const startedAt = Date.now();
+
   try {
     const browser = await getBrowser();
     context = await browser.newContext({
@@ -139,7 +175,7 @@ app.post('/scrape', async (req, res) => {
     });
 
     const page = await context.newPage();
-    page.setDefaultTimeout(20000);
+    page.setDefaultTimeout(25000);
 
     const interceptedItems = [];
 
@@ -162,8 +198,9 @@ app.post('/scrape', async (req, res) => {
       }
     });
 
+    console.log('[worker] navigating...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(4000);
 
     const domData = await page.evaluate(() => {
       const ogTitle = document.querySelector('meta[property="og:title"]')?.content || '';
@@ -195,9 +232,10 @@ app.post('/scrape', async (req, res) => {
     if (!items.length && (domData.ogTitle || domData.ogImage)) {
       const priceMatch = await page.evaluate(() => {
         const txt = document.body?.innerText || '';
-        const m = txt.match(/(?:US\$|\$|USD|KWD|KD)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
-        return m ? parseFloat(m[1]) : 0;
+        const match = txt.match(/(?:US\$|\$|USD|KWD|KD)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
+        return match ? parseFloat(match[1]) : 0;
       });
+
       if (priceMatch > 0) {
         items = [
           {
@@ -211,7 +249,15 @@ app.post('/scrape', async (req, res) => {
       }
     }
 
+    const elapsedMs = Date.now() - startedAt;
+
     if (!items.length) {
+      console.log('[worker] no items:', {
+        elapsedMs,
+        captcha: domData.hasCaptcha,
+        resolvedUrl: page.url()
+      });
+
       return res.status(422).json({
         success: false,
         code: 'SHEIN_PROTECTED',
@@ -232,17 +278,26 @@ app.post('/scrape', async (req, res) => {
       items
     };
 
+    console.log('[worker] success:', {
+      elapsedMs,
+      count: items.length,
+      totalUsd
+    });
+
     setCached(url, payload);
     return res.json(payload);
   } catch (err) {
-    console.error('[worker error]', err?.message || err);
+    const elapsedMs = Date.now() - startedAt;
+    console.error('[worker error]', { elapsedMs, message: err?.message || String(err) });
     return res.status(502).json({
       success: false,
       code: 'WORKER_FAILED',
       error: 'فشل تشغيل جلسة المتصفح لجلب السلة.'
     });
   } finally {
-    if (context) await context.close().catch(() => {});
+    if (context) {
+      await context.close().catch(() => {});
+    }
   }
 });
 
