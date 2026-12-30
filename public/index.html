@@ -86,6 +86,98 @@
             50% { opacity: 1; }
         }
 
+        /* شريط كرسمسي متحرك يمتد بعرض الموقع مع رجل ثلجي خفيف */
+        .frost-marquee-shell {
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            border-radius: 22px;
+            border: 1px solid rgba(226, 212, 255, 0.34);
+            background: linear-gradient(
+                135deg,
+                rgba(126, 34, 206, 0.42),
+                rgba(88, 28, 135, 0.28),
+                rgba(56, 189, 248, 0.18)
+            );
+            backdrop-filter: blur(18px) saturate(165%);
+            -webkit-backdrop-filter: blur(18px) saturate(165%);
+            box-shadow:
+                0 14px 36px rgba(10, 4, 26, 0.42),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+        .frost-marquee-shell::before,
+        .frost-marquee-shell::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 36px;
+            z-index: 3;
+            pointer-events: none;
+        }
+        .frost-marquee-shell::before {
+            right: 0;
+            background: linear-gradient(to left, rgba(22, 13, 46, 0.85), transparent);
+        }
+        .frost-marquee-shell::after {
+            left: 0;
+            background: linear-gradient(to right, rgba(22, 13, 46, 0.85), transparent);
+        }
+        .frost-marquee-track {
+            display: flex;
+            width: max-content;
+            animation: frostMarqueeScroll 26s linear infinite;
+            will-change: transform;
+        }
+        .frost-marquee-shell:hover .frost-marquee-track,
+        .frost-marquee-shell:active .frost-marquee-track {
+            animation-play-state: paused;
+        }
+        .frost-marquee-group {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 0.72rem 1rem;
+            flex-shrink: 0;
+        }
+        .frost-marquee-item {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        .frost-marquee-snowman-bg {
+            position: absolute;
+            inset-inline-end: 6px;
+            top: 50%;
+            transform: translateY(-50%) rotate(-8deg);
+            width: 44px;
+            height: 48px;
+            opacity: 0.22;
+            pointer-events: none;
+        }
+        @keyframes frostMarqueeScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(50%); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .frost-marquee-track {
+                animation: none;
+                flex-wrap: wrap;
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
         .liquid-card {
             background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
             backdrop-filter: blur(22px) saturate(160%);
@@ -378,7 +470,57 @@
         <main class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-6">
             <!-- HOME VIEW -->
             <div id="homeView" class="space-y-6">
-                <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5 fade-stagger" style="animation-delay:0.06s">
+                <!-- Christmas Marquee Strip -->
+                <section class="frost-marquee-shell fade-stagger" style="animation-delay:0.03s" aria-label="عروض ومزايا الكرسمس">
+                    <div class="frost-marquee-track">
+                        <div class="frost-marquee-group">
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot aria-hidden="true"></span>
+                                <i class="fa-solid fa-snowflake text-sky-200"></i>
+                                <span>انسخي الرابط.. والباقي علينا ❄️</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot aria-hidden="true"></span>
+                                <i class="fa-solid fa-tree text-emerald-300"></i>
+                                <span>عروض كرسمس بسعر صرف ثابت 1,450</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot aria-hidden="true"></span>
+                                <i class="fa-solid fa-truck-fast text-amber-300"></i>
+                                <span>شحن دولي مجاني وتوصيل لكل المحافظات</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot aria-hidden="true"></span>
+                                <i class="fa-brands fa-whatsapp text-emerald-300"></i>
+                                <span>ثبّتي سلتج بضغطة بدون تعقيد</span>
+                            </span>
+                        </div>
+                        <div class="frost-marquee-group" aria-hidden="true">
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot></span>
+                                <i class="fa-solid fa-snowflake text-sky-200"></i>
+                                <span>انسخي الرابط.. والباقي علينا ❄️</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot></span>
+                                <i class="fa-solid fa-tree text-emerald-300"></i>
+                                <span>عروض كرسمس بسعر صرف ثابت 1,450</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot></span>
+                                <i class="fa-solid fa-truck-fast text-amber-300"></i>
+                                <span>شحن دولي مجاني وتوصيل لكل المحافظات</span>
+                            </span>
+                            <span class="frost-marquee-item">
+                                <span class="frost-marquee-snowman-bg" data-snowman-slot></span>
+                                <i class="fa-brands fa-whatsapp text-emerald-300"></i>
+                                <span>ثبّتي سلتج بضغطة بدون تعقيد</span>
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5 fade-stagger" style="animation-delay:0.08s">
                     <div class="snowman-mascot w-16 h-20 sm:w-20 sm:h-24 absolute top-2 left-3 sm:left-6 select-none pointer-events-none opacity-90" data-snowman-slot aria-hidden="true"></div>
 
                     <div class="text-center space-y-2.5 pt-1">
@@ -1339,7 +1481,7 @@
             input.value = url;
 
             if (isProductOnlyUrl(url)) {
-                showFeedback('ضعي رابط السلة اولا !', 'warn');
+                showFeedback('ضع رابط السلة كامله وليس منتج واحد !', 'warn');
                 return;
             }
 
