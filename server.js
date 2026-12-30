@@ -67,7 +67,73 @@ function isProductOnlyUrl(url = '') {
 
 function sanitizeOrderId(raw = '') {
   const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  return cleaned || `Q-${crypto.randomBytes(4).toString('hex').toUpperCase()}`; }  function escapeHtml(value = '') { return String(value) .replace(/&/g, '&amp;') .replace(/</g, '&lt;') .replace(/>/g, '&gt;') .replace(/"/g, '&quot;') .replace(/'/g, '&#39;'); }  function getBaseUrl(req) { const proto = (req.headers['x-forwarded-proto'] \vert{}\vert{} req.protocol \vert{}\vert{} 'https').split(',')[0].trim(); const host = req.get('host'); return `${proto}://${host}`; }  async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) { if (typeof fetch === 'function') { return fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) }); } const nodeFetch = require('node-fetch'); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { return await nodeFetch(url, { ...options, signal: controller.signal }); } finally { clearTimeout(timer); } }  app.use(cors()); app.use(express.json({ limit: '2mb' })); app.use(express.static(path.join(__dirname, 'public'))); app.use(express.static(__dirname));  app.get('/health', (_req, res) => { res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) }); });  app.post('/api/calculate', async (req, res) => { const url = String(req.body?.url \vert{}\vert{} '').trim(); if (!url \vert{}\vert{} !/^https?:\/\//i.test(url)) { return res.status(400).json({ success: false, error: 'ضع رابط السلة كامله وليس منتج واحد !' }); }  if (isProductOnlyUrl(url)) { return res.status(400).json({ success: false, code: 'SHEIN_PROTECTED', error: 'ضع رابط السلة كامله وليس منتج واحد !' }); }  try { const response = await fetchWithTimeout( `${WORKER_URL}/scrape`,
+  if (cleaned) return cleaned;
+  return 'Q-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+}
+
+function escapeHtml(value = '') {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getBaseUrl(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+    .split(',')[0]
+    .trim();
+  const host = req.get('host');
+  return proto + '://' + host;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
+  if (typeof fetch === 'function') {
+    return fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  }
+  const nodeFetch = require('node-fetch');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await nodeFetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
+});
+
+app.post('/api/calculate', async (req, res) => {
+  const url = String(req.body?.url || '').trim();
+  if (!url || !/^https?:\/\//i.test(url)) {
+    return res.status(400).json({
+      success: false,
+      error: 'ضع رابط السلة كامله وليس منتج واحد !'
+    });
+  }
+
+  if (isProductOnlyUrl(url)) {
+    return res.status(400).json({
+      success: false,
+      code: 'SHEIN_PROTECTED',
+      error: 'ضع رابط السلة كامله وليس منتج واحد !'
+    });
+  }
+
+  try {
+    const response = await fetchWithTimeout(
+      WORKER_URL + '/scrape',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -127,7 +193,9 @@ app.post('/api/orders', (req, res) => {
     payload.totalUsd ??
       items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0)
   );
-  const totalIqd = Number(payload.totalIqd ?? (totalQty > 0 ? Math.round(totalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0));
+  const totalIqd = Number(
+    payload.totalIqd ?? (totalQty > 0 ? Math.round(totalUsd * exchangeRate) + DELIVERY_FEE_IQD : 0)
+  );
 
   const record = {
     code: id,
@@ -157,7 +225,7 @@ app.post('/api/orders', (req, res) => {
   return res.status(201).json({
     ok: true,
     id,
-    url: `${getBaseUrl(req)}/s/${encodeURIComponent(id)}`
+    url: getBaseUrl(req) + '/s/' + encodeURIComponent(id)
   });
 });
 
@@ -166,12 +234,9 @@ app.get('/s/:id', (req, res) => {
   const order = getOrderRecord(id);
 
   if (!order) {
-    return res.status(404).type('html').send(`<!doctype html>
-<html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الطلب غير موجود</title></head>
-<body style="font-family:sans-serif;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center">
-  <div><h2>الطلب غير موجود</h2><p style="color:#cbd5e1">تأكد من رابط الطلب أو أعد إرساله من الحاسبة.</p></div>
-</body></html>`);
+    return res.status(404).type('html').send(
+      '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الطلب غير موجود</title></head><body style="font-family:sans-serif;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center"><div><h2>الطلب غير موجود</h2><p style="color:#cbd5e1">تأكد من رابط الطلب أو أعد إرساله من الحاسبة.</p></div></body></html>'
+    );
   }
 
   const itemsHtml = (order.items || [])
@@ -182,74 +247,87 @@ app.get('/s/:id', (req, res) => {
       const lineIqd = unitIqd * qty;
       const repeated = qty > 1;
       const img = item.image
-        ? `<img src="${escapeHtml(item.image)}" alt="" style="width:60px;height:60px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;flex-shrink:0">`
-        : `<div style="width:60px;height:60px;border-radius:12px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;flex-shrink:0">🛍️</div>`;
+        ? '<img src="' + escapeHtml(item.image) + '" alt="" style="width:60px;height:60px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;flex-shrink:0">'
+        : '<div style="width:60px;height:60px;border-radius:12px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;flex-shrink:0">🛍️</div>';
 
-      return `
-      <div style="display:flex;gap:12px;align-items:center;border:1px solid ${repeated ? '#fda4af' : '#e2e8f0'};background:${repeated ? '#fff1f2' : '#f8fafc'};border-radius:16px;padding:12px">
-        ${img}
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:800;font-size:13px;color:#0f172a">${idx + 1}.${escapeHtml(item.name || 'منتج من شي إن')}</div>
-          ${item.variant ? `<div style="font-size:11px;color:#64748b;margin-top:2px">${escapeHtml(item.variant)}</div>` : ''}
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">
-            ${
-              repeated
-                ? `<span style="background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px">× ${qty} • مكرر</span>`
-                : `<span style="font-size:11px;font-weight:700;color:#475569">× ${qty}</span>`
-            }
-            <span style="font-size:11px;color:#475569">${unitIqd.toLocaleString('en-US')} د.ع للقطعة</span>
-          </div>
-        </div>
-        <div style="font-weight:800;font-size:13px;color:#0f172a;white-space:nowrap">${lineIqd.toLocaleString('en-US')} د.ع</div>
-      </div>`;
+      return (
+        '<div style="display:flex;gap:12px;align-items:center;border:1px solid ' +
+        (repeated ? '#fda4af' : '#e2e8f0') +
+        ';background:' +
+        (repeated ? '#fff1f2' : '#f8fafc') +
+        ';border-radius:16px;padding:12px">' +
+        img +
+        '<div style="flex:1;min-width:0">' +
+        '<div style="font-weight:800;font-size:13px;color:#0f172a">' +
+        (idx + 1) +
+        '. ' +
+        escapeHtml(item.name || 'منتج من شي إن') +
+        '</div>' +
+        (item.variant ? '<div style="font-size:11px;color:#64748b;margin-top:2px">' + escapeHtml(item.variant) + '</div>' : '') +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">' +
+        (repeated
+          ? '<span style="background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px">× ' + qty + ' • مكرر</span>'
+          : '<span style="font-size:11px;font-weight:700;color:#475569">× ' + qty + '</span>') +
+        '<span style="font-size:11px;color:#475569">' +
+        unitIqd.toLocaleString('en-US') +
+        ' د.ع للقطعة</span>' +
+        '</div></div>' +
+        '<div style="font-weight:800;font-size:13px;color:#0f172a;white-space:nowrap">' +
+        lineIqd.toLocaleString('en-US') +
+        ' د.ع</div></div>'
+      );
     })
     .join('');
 
   const customer = order.customer || {};
   const customerLines = [
-    customer.fullName ? `الاسم: ${escapeHtml(customer.fullName)}` : '', customer.phoneMain ? `الهاتف: ${escapeHtml(customer.phoneMain)}` : '',
-    customer.governorate ? `المحافظة: ${escapeHtml(customer.governorate)}` : '', customer.area ? `المنطقة: ${escapeHtml(customer.area)}` : ''
+    customer.fullName ? 'الاسم: ' + escapeHtml(customer.fullName) : '',
+    customer.phoneMain ? 'الهاتف: ' + escapeHtml(customer.phoneMain) : '',
+    customer.governorate ? 'المحافظة: ' + escapeHtml(customer.governorate) : '',
+    customer.area ? 'المنطقة: ' + escapeHtml(customer.area) : ''
   ]
     .filter(Boolean)
     .join(' • ');
 
-  return res.type('html').send(`<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>تفاصيل السلة (${escapeHtml(order.code)})</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <style>
-    body{margin:0;background:#0f172a;font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#0f172a}
-    .wrap{max-width:460px;margin:0 auto}
-    .sheet{background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
-    .top{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 20px;border-bottom:1px solid #e2e8f0}
-    .logo{background:#1e1b4b;color:#fff;padding:8px 12px;border-radius:12px;font-weight:800;font-size:12px}
-    .body{padding:16px;display:flex;flex-direction:column;gap:14px}
-    .card{background:#1d4ed8;color:#fff;border-radius:18px;padding:16px}
-    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}
-    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-    button{border:0;border-radius:14px;padding:12px;font-weight:800;font-size:13px;cursor:pointer}
-    .btn-img{background:#e2e8f0;color:#0f172a}
-    .btn-pdf{background:#7c3aed;color:#fff}
-    @media print{.actions{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none}}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div id="sheet" class="sheet">
-      <div class="top">
-        <div>
-          <div style="font-size:12px;color:#64748b;font-weight:700">تفاصيل السلة</div>
-          <div style="font-size:18px;font-weight:900">${escapeHtml(order.code)}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px">${escapeHtml(order.createdAtLabel || '')}</div>
-        </div>
-        <div class="logo">Noor Al-Shams</div>
-      </div>
-      <div class="body">
-        ${customerLines ? `<div style="font-size:12px;color:#334155;background:#f1f5f9;padding:10px 12px;border-radius:12px;font-weight:700">${customerLines}</div>` : ''}
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start">
-            <div>
-              <div style="font-size:11px;opacity:.85">
+  const safeCode = escapeHtml(order.code);
+  const safeDate = escapeHtml(order.createdAtLabel || '');
+  const safeTotalIqd = Number(order.totalIqd || 0).toLocaleString('en-US');
+  const safeTotalUsd = Number(order.totalUsd || 0).toFixed(2);
+  const safeRate = Number(order.exchangeRate || DEFAULT_RATE).toLocaleString('en-US');
+
+  return res.type('html').send(
+    '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تفاصيل السلة (' +
+      safeCode +
+      ')</title><script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script><style>body{margin:0;background:#0f172a;font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#0f172a}.wrap{max-width:460px;margin:0 auto}.sheet{background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}.top{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 20px;border-bottom:1px solid #e2e8f0}.logo{background:#1e1b4b;color:#fff;padding:8px 12px;border-radius:12px;font-weight:800;font-size:12px}.body{padding:16px;display:flex;flex-direction:column;gap:14px}.card{background:#1d4ed8;color:#fff;border-radius:18px;padding:16px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}button{border:0;border-radius:14px;padding:12px;font-weight:800;font-size:13px;cursor:pointer}.btn-img{background:#e2e8f0;color:#0f172a}.btn-pdf{background:#7c3aed;color:#fff}@media print{.actions{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none}}</style></head><body><div class="wrap"><div id="sheet" class="sheet"><div class="top"><div><div style="font-size:12px;color:#64748b;font-weight:700">تفاصيل السلة</div><div style="font-size:18px;font-weight:900">' +
+      safeCode +
+      '</div><div style="font-size:11px;color:#64748b;margin-top:2px">' +
+      safeDate +
+      '</div></div><div class="logo">Noor Al-Shams</div></div><div class="body">' +
+      (customerLines ? '<div style="font-size:12px;color:#334155;background:#f1f5f9;padding:10px 12px;border-radius:12px;font-weight:700">' + customerLines + '</div>' : '') +
+      '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div style="font-size:11px;opacity:.85">السعر الكلي</div><div style="font-size:28px;font-weight:900">' +
+      safeTotalIqd +
+      ' د.ع</div></div><div style="text-align:left;font-size:12px"><div>$' +
+      safeTotalUsd +
+      '</div><div style="opacity:.85">شحن مجاني</div></div></div><div class="grid"><div><div style="font-size:10px;opacity:.85">عدد القطع</div><div style="font-weight:900">' +
+      Number(order.totalQty || 0) +
+      '</div></div><div><div style="font-size:10px;opacity:.85">المنتجات</div><div style="font-weight:900">' +
+      Number(order.productsCount || 0) +
+      '</div></div><div><div style="font-size:10px;opacity:.85">قطع مكررة</div><div style="font-weight:900">' +
+      Number(order.repeatedCount || 0) +
+      '</div></div><div><div style="font-size:10px;opacity:.85">سعر الصرف</div><div style="font-weight:900">' +
+      safeRate +
+      '</div></div></div></div><div style="display:flex;flex-direction:column;gap:10px">' +
+      itemsHtml +
+      '</div></div></div><div class="actions"><button class="btn-img" onclick="saveImg()">حفظ صورة</button><button class="btn-pdf" onclick="window.print()">تنزيل PDF</button></div></div><script>async function saveImg(){const el=document.getElementById("sheet");const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:"#ffffff"});const a=document.createElement("a");a.download="' +
+      safeCode +
+      '.png";a.href=canvas.toDataURL("image/png");a.click();}</script></body></html>'
+  );
+});
+
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log('Server running on port ' + PORT);
+});
