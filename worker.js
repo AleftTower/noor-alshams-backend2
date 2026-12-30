@@ -66,54 +66,27 @@ function parsePrice(raw) {
   return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
 }
 
-function detectCurrencyFromNode(node, fallback = 'USD') {
-  const rawCurr =
-    node?.currency ||
-    node?.currency_code ||
-    node?.currencyCode ||
-    node?.priceCurrency ||
-    node?.salePrice?.currency ||
-    node?.sale_price?.currency ||
-    '';
+function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
+  const symbolText = [
+    priceObj?.currency,
+    priceObj?.amountWithSymbol,
+    priceObj?.usdAmountWithSymbol,
+    node?.currency,
+    node?.currency_code,
+    node?.currencyCode,
+    node?.priceCurrency
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toUpperCase();
 
-  const txt = String(rawCurr || fallback).toUpperCase().trim();
-  if (/KWD|KD|د\.ك/i.test(txt)) return 'KWD';
-  if (/SAR|ر\.س/i.test(txt)) return 'SAR';
-  if (/AED|د\.إ/i.test(txt)) return 'AED';
-  if (/QAR|ر\.ق/i.test(txt)) return 'QAR';
-  if (/BHD|د\.ب/i.test(txt)) return 'BHD';
-  return 'USD';
-}
-
-function pickSalePriceRaw(node) {
-  const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
-
-  const candidates = [
-    node?.unit_price,
-    node?.current_price,
-    node?.currentPrice,
-    node?.sale_price?.amount,
-    node?.sale_price,
-    node?.salePrice?.amount,
-    node?.salePrice,
-    node?.promotion_price,
-    node?.promotionPrice,
-    offers?.price,
-    node?.price
-  ];
-
-  for (const c of candidates) {
-    if (c !== undefined && c !== null && c !== '') {
-      const parsed = parsePrice(c);
-      if (parsed !== null) return { amount: parsed, source: 'sale/current' };
-    }
-  }
-
-  const fallbackRaw = node?.retailPrice?.amount ?? node?.retailPrice ?? node?.retail_price;
-  const fallbackParsed = parsePrice(fallbackRaw);
-  if (fallbackParsed !== null) return { amount: fallbackParsed, source: 'retail_fallback' };
-
-  return null;
+  if (/\bSR\b|SAR|ر\.س/i.test(symbolText)) return 'SAR';
+  if (/\bKD\b|KWD|د\.ك/i.test(symbolText)) return 'KWD';
+  if (/\bAED\b|د\.إ/i.test(symbolText)) return 'AED';
+  if (/\bQAR\b|ر\.ق/i.test(symbolText)) return 'QAR';
+  if (/\bBHD\b|د\.ب/i.test(symbolText)) return 'BHD';
+  if (/US\$|\bUSD\b|\$/i.test(symbolText)) return 'USD';
+  return fallback;
 }
 
 function normalizePriceToUsd(amount, currency = 'USD') {
@@ -128,14 +101,49 @@ function normalizePriceToUsd(amount, currency = 'USD') {
     BHD: 2.65
   };
   const factor = rates[code] ?? 1;
-  let usd = amount * factor;
+  return Number((amount * factor).toFixed(2));
+}
 
-  if (code === 'USD' && usd > 500) {
-    const scaled = usd / 100;
-    if (scaled >= 1 && scaled <= 500) usd = scaled;
+function extractPriceUsdFromNode(node) {
+  const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+  const priceObjs = [
+    node?.salePrice,
+    node?.sale_price,
+    node?.currentPrice,
+    node?.current_price,
+    node?.retailPrice,
+    node?.retail_price
+  ].filter((p) => p && typeof p === 'object');
+
+  for (const p of priceObjs) {
+    const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
+    if (usdAmount !== null) {
+      return { priceUsd: usdAmount, raw: p.amount ?? usdAmount, currency: 'USD', source: 'usdAmount' };
+    }
+    const amt = parsePrice(p.amount ?? p.value ?? p.price);
+    if (amt !== null) {
+      const cur = detectCurrencyFromPriceObj(p, node, 'USD');
+      return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'priceObj' };
+    }
   }
 
-  return Number(usd.toFixed(2));
+  const directCandidates = [
+    node?.unit_price,
+    node?.promotion_price,
+    node?.promotionPrice,
+    offers?.price,
+    node?.price
+  ];
+
+  for (const c of directCandidates) {
+    const amt = parsePrice(c);
+    if (amt !== null) {
+      const cur = detectCurrencyFromPriceObj(null, node, 'USD');
+      return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'direct' };
+    }
+  }
+
+  return null;
 }
 
 function isRecommendationKey(key = '') {
@@ -175,9 +183,7 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     node.thumbnail ||
     (Array.isArray(node.images) ? node.images[0] : '');
 
-  const picked = pickSalePriceRaw(node);
-  const currency = detectCurrencyFromNode(node, 'USD');
-  const parsed = picked?.amount ?? null;
+  const extracted = extractPriceUsdFromNode(node);
 
   const variant =
     node.variant ||
@@ -188,40 +194,20 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     '';
 
   const looksLikeProduct = Boolean(
-    name && parsed && (image || variant || node.goods_id || node.goodsId)
+    name && extracted && (image || variant || node.goods_id || node.goodsId)
   );
 
   if (isCartContext && looksLikeProduct) {
-    if (out.length === 0) {
-      console.log(
-        '[worker] FULL PRICE NODE:',
-        JSON.stringify({
-          name: String(name).slice(0, 40),
-          salePrice: node.salePrice,
-          sale_price: node.sale_price,
-          retailPrice: node.retailPrice,
-          retail_price: node.retail_price,
-          unit_price: node.unit_price,
-          price: node.price,
-          promotion_price: node.promotion_price,
-          current_price: node.current_price,
-          currency: node.currency,
-          currency_code: node.currency_code
-        })
-      );
-    }
-
     const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
-    const normalizedUsd = normalizePriceToUsd(parsed, currency);
     out.push({
       name: String(name).trim().slice(0, 140),
       variant: String(variant || '').trim().slice(0, 80),
       quantity: Math.min(qty, 50),
-      priceUsd: normalizedUsd,
+      priceUsd: extracted.priceUsd,
       image: typeof image === 'string' ? image : '',
-      _rawPrice: parsed,
-      _currency: currency,
-      _priceSource: picked?.source || 'unknown'
+      _rawPrice: extracted.raw,
+      _currency: extracted.currency,
+      _priceSource: extracted.source
     });
   }
 
