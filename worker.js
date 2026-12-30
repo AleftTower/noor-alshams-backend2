@@ -130,7 +130,6 @@ function normalizePriceToUsd(amount, currency = 'USD') {
   const factor = rates[code] ?? 1;
   let usd = amount * factor;
 
-  // حماية ضد تضخم الأسعار الناتج عن أرقام مخزنة بالسنت أو مضاعفة x10 على قطع بسيطة
   if (code === 'USD' && usd > 500) {
     const scaled = usd / 100;
     if (scaled >= 1 && scaled <= 500) usd = scaled;
@@ -193,6 +192,25 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   );
 
   if (isCartContext && looksLikeProduct) {
+    if (out.length === 0) {
+      console.log(
+        '[worker] FULL PRICE NODE:',
+        JSON.stringify({
+          name: String(name).slice(0, 40),
+          salePrice: node.salePrice,
+          sale_price: node.sale_price,
+          retailPrice: node.retailPrice,
+          retail_price: node.retail_price,
+          unit_price: node.unit_price,
+          price: node.price,
+          promotion_price: node.promotion_price,
+          current_price: node.current_price,
+          currency: node.currency,
+          currency_code: node.currency_code
+        })
+      );
+    }
+
     const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
     const normalizedUsd = normalizePriceToUsd(parsed, currency);
     out.push({
