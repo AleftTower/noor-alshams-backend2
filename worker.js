@@ -116,13 +116,20 @@ function extractPriceUsdFromNode(node) {
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
+    const amt = parsePrice(p.amount ?? p.value ?? p.price);
+    const cur = detectCurrencyFromPriceObj(p, node, 'USD');
+
+    if (amt !== null && cur === 'KWD') {
+      const converted = normalizePriceToUsd(amt, 'KWD');
+      return { priceUsd: converted, raw: amt, currency: 'KWD', source: 'kwd_amount' };
+    }
+
     const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
     if (usdAmount !== null) {
-      return { priceUsd: usdAmount, raw: p.amount ?? usdAmount, currency: 'USD', source: 'usdAmount' };
+      return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount' };
     }
-    const amt = parsePrice(p.amount ?? p.value ?? p.price);
+
     if (amt !== null) {
-      const cur = detectCurrencyFromPriceObj(p, node, 'KWD');
       return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'priceObj' };
     }
   }
@@ -138,7 +145,7 @@ function extractPriceUsdFromNode(node) {
   for (const c of directCandidates) {
     const amt = parsePrice(c);
     if (amt !== null) {
-      const cur = detectCurrencyFromPriceObj(null, node, 'KWD');
+      const cur = detectCurrencyFromPriceObj(null, node, 'USD');
       return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'direct' };
     }
   }
@@ -308,7 +315,6 @@ app.post('/scrape', async (req, res) => {
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     });
 
-    // تثبيت ريجن الكويت وعملة الدينار الكويتي
     await context.addCookies([
       { name: 'currency', value: 'KWD', domain: '.shein.com', path: '/' },
       { name: 'country', value: 'KW', domain: '.shein.com', path: '/' },
