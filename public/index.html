@@ -158,6 +158,21 @@
             animation: pageFadeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
+        @keyframes modalPopIn {
+            0% { opacity: 0; transform: translateY(18px) scale(0.93); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes backdropFadeIn {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+        .modal-backdrop-open {
+            animation: backdropFadeIn 0.22s ease forwards;
+        }
+        .modal-panel-open {
+            animation: modalPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
         .qty-value {
             display: inline-block;
             min-width: 1.5rem;
@@ -257,7 +272,6 @@
 
     <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
-    <!-- Reusable Cartoon Snowman with Santa Hat SVG -->
     <template id="snowmanSvgTpl">
         <svg viewBox="0 0 110 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
             <ellipse cx="55" cy="111" rx="28" ry="6" fill="rgba(15, 23, 42, 0.35)"/>
@@ -355,9 +369,15 @@
                     <div class="snowman-mascot w-16 h-20 sm:w-20 sm:h-24 absolute top-2 left-3 sm:left-6 select-none pointer-events-none opacity-90" data-snowman-slot aria-hidden="true"></div>
 
                     <div class="text-center space-y-2 pt-1">
-                        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
-                            <i class="fa-solid fa-tree text-emerald-300"></i>
-                            عروض الكرسمس
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
+                                <i class="fa-solid fa-tree text-emerald-300"></i>
+                                عروض الكرسمس
+                            </div>
+                            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-300/35 text-xs font-extrabold text-fuchsia-100 shadow-lg">
+                                <i class="fa-solid fa-fire text-amber-300"></i>
+                                <span>سعّرنا <strong id="pricedCountBadge" class="text-white">100</strong> سلة مؤخراً</span>
+                            </div>
                         </div>
                         <h2 class="text-3xl sm:text-4xl font-extrabold text-white">شكد سعر سلتي؟</h2>
                         <p class="text-xs sm:text-sm text-purple-100/80 max-w-lg mx-auto">
@@ -676,7 +696,7 @@
 
     <!-- Order Sheet Modal -->
     <div id="orderSheetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
-        <div class="w-full max-w-md my-auto space-y-3">
+        <div class="modal-panel w-full max-w-md my-auto space-y-3">
             <div id="orderSheetPrintable" class="bg-white text-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-slate-200">
                 <div class="px-5 pt-5 pb-4 flex items-start justify-between border-b border-slate-200">
                     <div>
@@ -747,7 +767,7 @@
 
     <!-- 3-Stage Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
-        <div class="relative liquid-card rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4">
+        <div class="modal-panel relative liquid-card rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4">
             <svg class="santa-hat" viewBox="0 0 120 96" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M18 76C26 36 58 14 96 28L104 72L18 76Z" fill="#e11d48"/>
                 <path d="M36 68C48 44 70 30 98 36L102 70L36 68Z" fill="#be123c" opacity="0.45"/>
@@ -775,41 +795,64 @@
     </div>
 
     <!-- Saved Carts Modal -->
-    <div id="savedCartsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
-        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 max-h-[82vh] flex flex-col smooth-reveal">
-            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
-                <h3 class="font-extrabold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-bookmark text-amber-300"></i>
-                    السلات المحفوظة
-                </h3>
-                <button type="button" onclick="closeModal('savedCartsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
+    <div id="savedCartsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="modal-panel liquid-card rounded-[28px] max-w-md w-full p-5 space-y-4 max-h-[84vh] flex flex-col border-purple-200/30">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-amber-400/15 border border-amber-300/35 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-bookmark"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-white text-sm sm:text-base">السلات المحفوظة</h3>
+                        <p class="text-[11px] text-purple-200/75">اضغطي على أي سلة لفتحها وتعديل كمياتها</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('savedCartsModal')" class="liquid-btn w-9 h-9 rounded-2xl flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
-            <div id="savedCartsList" class="space-y-2.5 overflow-y-auto flex-1"></div>
+            <div id="savedCartsList" class="space-y-3 overflow-y-auto flex-1 pl-0.5"></div>
         </div>
     </div>
 
     <!-- Install Modal -->
-    <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
-        <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 smooth-reveal">
-            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
-                <h3 class="font-extrabold text-white">تثبيت Noor Al-Shams Store كتطبيق</h3>
-                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
+    <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="modal-panel liquid-card rounded-[28px] max-w-md w-full p-5 space-y-4 border-purple-200/30">
+            <div class="flex items-center justify-between border-b border-purple-200/15 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-purple-400/20 border border-purple-300/35 flex items-center justify-center text-purple-200">
+                        <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-white text-sm sm:text-base">تثبيت كتطبيق</h3>
+                        <p class="text-[11px] text-purple-200/75">افتحي Noor Al-Shams Store بضغطة واحدة</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-9 h-9 rounded-2xl flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
             <div class="space-y-3 text-xs sm:text-sm text-purple-100/90">
-                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
-                    <p class="font-extrabold text-white mb-1">آيفون (Safari):</p>
-                    <p>اضغطي <strong>Share</strong> ثم <strong>Add to Home Screen</strong>.</p>
+                <div class="rounded-2xl bg-purple-950/55 border border-purple-200/20 p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0">
+                        <i class="fa-brands fa-apple text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="font-extrabold text-white mb-0.5">آيفون (Safari)</p>
+                        <p class="text-purple-200/85 leading-relaxed">اضغطي زر المشاركة <strong>Share</strong> بالأسفل ثم اختاري <strong>Add to Home Screen</strong>.</p>
+                    </div>
                 </div>
-                <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
-                    <p class="font-extrabold text-white mb-1">أندرويد (Chrome):</p>
-                    <p>افتحي القائمة <strong>⋮</strong> ثم <strong>Add to Home screen</strong>.</p>
+                <div class="rounded-2xl bg-purple-950/55 border border-purple-200/20 p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-300 shrink-0">
+                        <i class="fa-brands fa-android text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="font-extrabold text-white mb-0.5">أندرويد (Chrome)</p>
+                        <p class="text-purple-200/85 leading-relaxed">افتحي القائمة <strong>⋮</strong> بالأعلى ثم اختاري <strong>Add to Home screen</strong> أو <strong>تثبيت التطبيق</strong>.</p>
+                    </div>
                 </div>
             </div>
-            <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-full py-2.5 rounded-2xl text-sm font-bold text-white">تم</button>
+            <button type="button" onclick="closeModal('installModal')" class="liquid-primary liquid-btn w-full py-3 rounded-2xl text-sm font-extrabold text-white">تم</button>
         </div>
     </div>
 
@@ -819,6 +862,8 @@
         const DEFAULT_RATE = 1450;
         const WHATSAPP_NUMBER = '9647756135907';
         const SAVED_CARTS_KEY = 'noor_alshams_saved_carts_v1';
+        const CUSTOMER_INFO_KEY = 'noor_alshams_customer_info_v1';
+        const PRICED_COUNT_KEY = 'noor_alshams_priced_count_v1';
         const apiBaseUrl = window.location.origin;
 
         let currentCart = {
@@ -923,7 +968,13 @@
         function showLoading() {
             const overlay = document.getElementById('loadingOverlay');
             overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
+            overlay.classList.add('flex', 'modal-backdrop-open');
+            const panel = overlay.querySelector('.modal-panel');
+            if (panel) {
+                panel.classList.remove('modal-panel-open');
+                void panel.offsetWidth;
+                panel.classList.add('modal-panel-open');
+            }
             let idx = 0;
             const applyStage = () => {
                 const s = stages[idx % stages.length];
@@ -945,20 +996,26 @@
             clearInterval(loadingTimer);
             const overlay = document.getElementById('loadingOverlay');
             overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
+            overlay.classList.remove('flex', 'modal-backdrop-open');
         }
 
         function openModal(id) {
             const el = document.getElementById(id);
             if (!el) return;
             el.classList.remove('hidden');
-            el.classList.add('flex');
+            el.classList.add('flex', 'modal-backdrop-open');
+            const panel = el.querySelector('.modal-panel');
+            if (panel) {
+                panel.classList.remove('modal-panel-open');
+                void panel.offsetWidth;
+                panel.classList.add('modal-panel-open');
+            }
         }
         function closeModal(id) {
             const el = document.getElementById(id);
             if (!el) return;
             el.classList.add('hidden');
-            el.classList.remove('flex');
+            el.classList.remove('flex', 'modal-backdrop-open');
         }
         function toggleFaq(btn) { btn.closest('.faq-item').classList.toggle('open'); }
 
@@ -1001,6 +1058,67 @@
         }
 
         function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+        async function loadPricedCount() {
+            const badge = document.getElementById('pricedCountBadge');
+            if (!badge) return;
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/stats`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const n = Number(data.pricedCount) || 100;
+                    badge.textContent = formatNum(n);
+                    localStorage.setItem(PRICED_COUNT_KEY, String(n));
+                    return;
+                }
+            } catch (_) {}
+            badge.textContent = formatNum(Number(localStorage.getItem(PRICED_COUNT_KEY) || 100));
+        }
+
+        async function bumpPricedCount() {
+            const badge = document.getElementById('pricedCountBadge');
+            try {
+                const res = await fetch(`${apiBaseUrl}/api/stats/increment`, { method: 'POST' });
+                if (res.ok) {
+                    const data = await res.json();
+                    const n = Number(data.pricedCount) || 100;
+                    if (badge) badge.textContent = formatNum(n);
+                    localStorage.setItem(PRICED_COUNT_KEY, String(n));
+                    return;
+                }
+            } catch (_) {}
+            const next = Number(localStorage.getItem(PRICED_COUNT_KEY) || 100) + 1;
+            localStorage.setItem(PRICED_COUNT_KEY, String(next));
+            if (badge) badge.textContent = formatNum(next);
+        }
+
+        const customerFieldIds = ['fullName', 'instaUser', 'phoneMain', 'phoneBackup', 'governorate', 'area', 'landmark', 'notes'];
+
+        function saveCustomerInfo() {
+            const data = {};
+            customerFieldIds.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) data[id] = el.value;
+            });
+            localStorage.setItem(CUSTOMER_INFO_KEY, JSON.stringify(data));
+        }
+
+        function loadCustomerInfo() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(CUSTOMER_INFO_KEY) || '{}');
+                customerFieldIds.forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && saved[id]) el.value = saved[id];
+                });
+            } catch (_) {}
+        }
+
+        customerFieldIds.forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', saveCustomerInfo);
+            el.addEventListener('change', saveCustomerInfo);
+        });
 
         function triggerBump(el, direction) {
             if (!el) return;
@@ -1198,6 +1316,7 @@
                 renderCartItems();
                 recalcFromItems(0);
                 saveCurrentCartToStorage(true);
+                bumpPricedCount();
                 setCartViewMode(true);
             } catch (_) {
                 document.getElementById('manualFallbackBox').classList.remove('hidden');
@@ -1226,6 +1345,7 @@
             renderCartItems();
             recalcFromItems(0);
             saveCurrentCartToStorage(true);
+            bumpPricedCount();
             setCartViewMode(true);
         }
 
@@ -1266,21 +1386,48 @@
             const list = getSavedCarts();
             const container = document.getElementById('savedCartsList');
             if (!list.length) {
-                container.innerHTML = '<p class="text-sm text-purple-200/80 text-center py-8">لا يوجد لديك أي سلة</p>';
+                container.innerHTML = `
+                    <div class="text-center py-10 space-y-2">
+                        <i class="fa-regular fa-folder-open text-3xl text-purple-300/60"></i>
+                        <p class="text-sm font-bold text-purple-100">لا توجد سلات محفوظة حالياً</p>
+                        <p class="text-xs text-purple-200/70">أي سلة تحسبينها راح تنحفظ هنا تلقائياً.</p>
+                    </div>`;
             } else {
                 container.innerHTML = list.map((c) => {
-                    const count = c.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-                    const usd = c.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
+                    const items = Array.isArray(c.items) ? c.items : [];
+                    const qty = items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+                    const products = items.length;
+                    const repeated = items.reduce((s, i) => s + Math.max(0, (Number(i.quantity) || 1) - 1), 0);
+                    const usd = items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
                     const totalIqd = Math.round(usd * (c.exchangeRate || DEFAULT_RATE)) + DELIVERY_FEE_IQD;
+                    const thumb = items.find((i) => i.image)?.image || '';
+                    const savedDate = c.updatedAt
+                        ? new Date(c.updatedAt).toLocaleString('ar-IQ', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+                        : '';
+
                     return `
-                    <div class="rounded-2xl bg-purple-950/50 border border-white/15 p-3.5 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="text-sm font-extrabold text-white truncate">${c.title}</p>
-                            <p class="text-[11px] text-purple-200/75">${count} قطعة • ${formatNum(totalIqd)} د.ع</p>
+                    <div class="rounded-2xl bg-purple-950/55 border border-purple-200/20 p-3.5 space-y-3">
+                        <div class="flex items-center gap-3">
+                            ${thumb
+                                ? `<img src="${thumb}" alt="" class="w-14 h-14 rounded-xl object-cover border border-white/20 shrink-0">`
+                                : `<div class="w-14 h-14 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 text-amber-300"><i class="fa-solid fa-bag-shopping"></i></div>`}
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-extrabold text-white truncate">${c.title || 'سلة محفوظة'}</p>
+                                <p class="text-[11px] text-purple-200/75 mt-0.5">${savedDate}</p>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-purple-100">${qty} قطعة</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-purple-100">${products} منتج</span>
+                                    ${repeated > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/40 text-[10px] font-extrabold text-rose-200">${repeated} مكرر</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="text-left shrink-0">
+                                <p class="text-sm font-extrabold text-emerald-300">${formatNum(totalIqd)} د.ع</p>
+                                <p class="text-[11px] text-sky-300 font-bold">$${usd.toFixed(2)}</p>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick="loadSavedCart('${c.id}')" class="liquid-primary liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-white">فتح وتعديل</button>
-                            <button type="button" onclick="deleteSavedCart('${c.id}')" class="liquid-btn px-2.5 py-1.5 rounded-xl text-xs text-rose-200"><i class="fa-solid fa-trash"></i></button>
+                        <div class="flex items-center gap-2 pt-1 border-t border-white/10">
+                            <button type="button" onclick="loadSavedCart('${c.id}')" class="liquid-primary liquid-btn flex-1 py-2 rounded-xl text-xs font-extrabold text-white">فتح وتعديل</button>
+                            <button type="button" onclick="deleteSavedCart('${c.id}')" class="liquid-btn px-3 py-2 rounded-xl text-xs text-rose-200 hover:bg-rose-500/25"><i class="fa-solid fa-trash"></i></button>
                         </div>
                     </div>`;
                 }).join('');
@@ -1378,6 +1525,7 @@
 
         async function sendWhatsAppOrder(e) {
             e.preventDefault();
+            saveCustomerInfo();
             const fullName = document.getElementById('fullName').value.trim();
             const instaUser = document.getElementById('instaUser').value.trim();
             const phoneMain = document.getElementById('phoneMain').value.trim();
@@ -1446,6 +1594,8 @@
             window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
         }
 
+        loadCustomerInfo();
+        loadPricedCount();
         updateSavedBadge();
         recalcFromItems(0);
     </script>
