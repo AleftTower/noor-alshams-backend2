@@ -104,14 +104,14 @@ function normalizePriceToUsd(amount, currency = 'USD') {
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
   const priceObjs = [
+    node?.retailPrice,
+    node?.retail_price,
     node?.salePrice,
     node?.sale_price,
     node?.currentPrice,
     node?.current_price,
     node?.showUnitPriceInfo?.price,
-    node?.priceData?.unitPrice?.price,
-    node?.retailPrice,
-    node?.retail_price
+    node?.priceData?.unitPrice?.price
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
