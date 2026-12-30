@@ -7,23 +7,13 @@ const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 
-const rawMarkup = Number.parseFloat(process.env.PRICE_MARKUP || '1');
-const PRICE_MARKUP = Number.isFinite(rawMarkup) && rawMarkup > 0.5 && rawMarkup <= 2 ? rawMarkup : 1;
-// بعد الاختبار ضع المسار المثبت مثل: PRICE_PATH=salePrice
-const PRICE_PATH = (process.env.PRICE_PATH || '').trim();
-const DEBUG_PRICES = process.env.DEBUG_PRICES !== '0';
-const MAX_ITEMS = 300;
-
-// كل حقول usdAmount داخل عنصر المنتج مع مساراتها
-function collectPrices(obj, path = '', out = {}, depth = 0) {
-  if (!obj || typeof obj !== 'object' || depth > 5) return out;
-  const usd = parsePrice(obj.usdAmount);
-  if (usd !== null) out[path] = usd;
-  for (const [k, v] of Object.entries(obj)) {
-    collectPrices(v, path ? `${path}.${k}` : k, out, depth + 1);
-  }
-  return out;
+function resolvePriceMarkup() {
+  const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1.0');
+  if (!Number.isFinite(raw) || raw <= 0.5 || raw > 2) return 1.0;
+  return Number(raw.toFixed(4));
 }
+
+const PRICE_MARKUP = resolvePriceMarkup();
 
 app.use(express.json({ limit: '512kb' }));
 
@@ -119,8 +109,27 @@ function normalizePriceToUsd(amount, currency = 'USD') {
   return Number((amount * factor).toFixed(2));
 }
 
+function readObjUsd(p, node) {
+  if (!p || typeof p !== 'object') return null;
+  const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
+  if (usdAmount !== null) return usdAmount;
+  const amt = parsePrice(p.amount ?? p.value ?? p.price);
+  if (amt === null) return null;
+  const cur = detectCurrencyFromPriceObj(p, node, 'USD');
+  return cur === 'USD' ? amt : normalizePriceToUsd(amt, cur);
+}
+
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+
+  const debugPrices = {
+    retail: readObjUsd(node?.retailPrice ?? node?.retail_price, node),
+    sale: readObjUsd(node?.salePrice ?? node?.sale_price, node),
+    current: readObjUsd(node?.currentPrice ?? node?.current_price, node),
+    unit: readObjUsd(node?.showUnitPriceInfo?.price ?? node?.priceData?.unitPrice?.price, node),
+    promo: parsePrice(node?.promotion_price ?? node?.promotionPrice ?? node?.specialPrice)
+  };
+
   const priceObjs = [
     node?.retailPrice,
     node?.retail_price,
@@ -138,17 +147,18 @@ function extractPriceUsdFromNode(node) {
     const cur = detectCurrencyFromPriceObj(p, node, 'USD');
 
     if (usdAmount !== null) {
-      return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount' };
+      return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount', debugPrices };
     }
     if (cur === 'USD' && amt !== null) {
-      return { priceUsd: amt, raw: amt, currency: 'USD', source: 'shein_usd_amount' };
+      return { priceUsd: amt, raw: amt, currency: 'USD', source: 'shein_usd_amount', debugPrices };
     }
     if (amt !== null) {
       return {
         priceUsd: normalizePriceToUsd(amt, cur),
         raw: amt,
         currency: cur,
-        source: 'normalized_local'
+        source: 'normalized_local',
+        debugPrices
       };
     }
   }
@@ -169,7 +179,8 @@ function extractPriceUsdFromNode(node) {
         priceUsd: cur === 'USD' ? amt : normalizePriceToUsd(amt, cur),
         raw: amt,
         currency: cur,
-        source: 'direct'
+        source: 'direct',
+        debugPrices
       };
     }
   }
@@ -184,7 +195,7 @@ function isRecommendationKey(key = '') {
 }
 
 function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny = false) {
-  if (!node || depth > 10 || out.length >= MAX_ITEMS) return;
+  if (!node || depth > 10 || out.length >= 30) return;
 
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -242,8 +253,7 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
       _rawPrice: extracted.raw,
       _currency: extracted.currency,
       _priceSource: extracted.source,
-      _path: pathKey,
-      _prices: collectPrices(node)
+      _debugPrices: extracted.debugPrices
     });
   }
 
@@ -256,35 +266,28 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   }
 }
 
-// قائمة واحدة فقط (أكبر قائمة في رد واحد) حتى لا تتكرر القطع بين الردود،
-// ثم تُجمع كميات الأسطر المتطابقة بدل حذفها.
-function selectCartItems(responses) {
-  const groups = [];
-  for (const r of responses) {
-    const byPath = new Map();
-    for (const it of r.items) {
-      if (!byPath.has(it._path)) byPath.set(it._path, []);
-      byPath.get(it._path).push(it);
-    }
-    for (const list of byPath.values()) groups.push({ isCartApi: r.isCartApi, list });
-  }
-  groups.sort((a, b) => b.isCartApi - a.isCartApi || b.list.length - a.list.length);
-  if (!groups.length) return { list: [], needsReview: false };
-
-  const keyOf = (i) => `${i.goodsId || i.name}|${i.variant}`.toLowerCase();
+function dedupeItems(items) {
   const byKey = new Map();
-  let needsReview = false;
-  for (const item of groups[0].list) {
-    const existing = byKey.get(keyOf(item));
-    if (existing) {
-      existing.quantity += item.quantity;
-      needsReview = true; // سطر مكرر: تحقق من الكمية
-    } else byKey.set(keyOf(item), { ...item });
+
+  for (const item of items) {
+    const key = item.goodsId
+      ? `${item.goodsId}|${item.variant.toLowerCase()}`
+      : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+      continue;
+    }
+
+    if (existing._priceSource !== 'usdAmount' && item._priceSource === 'usdAmount') {
+      byKey.set(key, item);
+    }
   }
-  // قطع ظهرت في قوائم أخرى ولم تدخل الحساب
-  if (groups.some((g) => g.list.some((i) => !byKey.has(keyOf(i))))) needsReview = true;
-  if (responses.some((r) => r.items.length >= MAX_ITEMS)) needsReview = true;
-  return { list: [...byKey.values()], needsReview };
+
+  return [...byKey.values()].map(
+    ({ goodsId, _rawPrice, _currency, _priceSource, _debugPrices, ...clean }) => clean
+  );
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -378,7 +381,8 @@ app.post('/scrape', async (req, res) => {
     const page = await context.newPage();
     page.setDefaultTimeout(35000);
 
-    const responses = [];
+    const cartJsonCandidates = [];
+    const fallbackJsonCandidates = [];
     const apiUrls = [];
 
     await page.route('**/*', (route) => {
@@ -402,10 +406,13 @@ app.post('/scrape', async (req, res) => {
 
       try {
         const json = await response.json();
-        if (!isCartApi && !/share|cart/i.test(reqUrl)) return;
-        const items = [];
-        collectCartItemsFromJson(json, items, 0, isCartApi ? 'cart_share' : reqUrl, isCartApi);
-        if (items.length) responses.push({ isCartApi, items });
+        if (isCartApi) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, 'cart_share', true);
+        } else if (/share|cart/i.test(reqUrl)) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, reqUrl, false);
+        } else {
+          collectCartItemsFromJson(json, fallbackJsonCandidates, 0, reqUrl, false);
+        }
       } catch {
         // تجاهل الاستجابات غير القابلة للتحليل كـ JSON
       }
@@ -421,26 +428,30 @@ app.post('/scrape', async (req, res) => {
 
     const domData = await safeEvaluateDom(page);
 
-    // لا نسعّر من ld+json أو ردود المنتجات العامة: فقط ردود السلة/المشاركة
-    const { list, needsReview } = selectCartItems(responses);
-
-    if (DEBUG_PRICES && list.length) {
-      console.log('[debug items]', JSON.stringify(list.map((i) => ({
-        id: i.goodsId, qty: i.quantity, ...i._prices
-      }))));
-      // سطر واحد جاهز للنسخ: مجموع السلة حسب كل حقل سعر
-      const totals = {};
-      for (const p of new Set(list.flatMap((i) => Object.keys(i._prices)))) {
-        const found = list.filter((i) => i._prices[p] != null);
-        const total = found.reduce((s, i) => s + i._prices[p] * i.quantity, 0);
-        totals[p] = `${total.toFixed(2)} (${found.length}/${list.length})`;
-      }
-      console.log('[MATCH]', JSON.stringify(totals));
+    const domItems = [];
+    for (const ld of domData.ldScripts) {
+      collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
     }
 
+    const rawPool = cartJsonCandidates.length
+      ? cartJsonCandidates
+      : [...domItems, ...fallbackJsonCandidates];
+
+    console.log('[worker] apiUrls:', apiUrls);
+    console.log(
+      '[worker] raw prices debug:',
+      rawPool.slice(0, 10).map((x) => ({
+        name: x.name.slice(0, 28),
+        used: x.priceUsd,
+        src: x._priceSource,
+        all: x._debugPrices
+      }))
+    );
+
+    const baseItems = dedupeItems(rawPool);
     const elapsedMs = Date.now() - startedAt;
 
-    if (!list.length) {
+    if (!baseItems.length) {
       console.log('[worker] no items:', {
         elapsedMs,
         captcha: domData.hasCaptcha,
@@ -457,17 +468,9 @@ app.post('/scrape', async (req, res) => {
       });
     }
 
-    if (PRICE_PATH && list.some((i) => !(i._prices[PRICE_PATH] > 0))) {
-      return res.status(422).json({
-        success: false,
-        code: 'PRICE_MISSING',
-        error: 'تعذر تحديد سعر إحدى القطع، استخدم الحساب اليدوي بالأسفل.'
-      });
-    }
-
-    const items = list.map(({ goodsId, _rawPrice, _currency, _priceSource, _path, _prices, ...item }) => ({
+    const items = baseItems.map((item) => ({
       ...item,
-      priceUsd: Number(((PRICE_PATH ? _prices[PRICE_PATH] : item.priceUsd) * PRICE_MARKUP).toFixed(2))
+      priceUsd: Number((item.priceUsd * PRICE_MARKUP).toFixed(2))
     }));
 
     const totalUsd = Number(
@@ -479,7 +482,6 @@ app.post('/scrape', async (req, res) => {
       resolvedUrl: page.url(),
       totalUsd,
       markup: PRICE_MARKUP,
-      needsReview,
       items
     };
     console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd, markup: PRICE_MARKUP });
