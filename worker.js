@@ -2,7 +2,7 @@ const express = require('express');
 const { chromium } = require('playwright');
 
 const app = express();
-const PORT = process.env.WORKER_PORT || 4000;
+const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
 const PROXY_URL = process.env.SCRAPER_PROXY_URL || '';
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
