@@ -319,9 +319,9 @@ app.post('/scrape', async (req, res) => {
     });
 
     await context.addCookies([
-      { name: 'currency', value: 'KWD', domain: '.shein.com', path: '/' },
-      { name: 'country', value: 'KW', domain: '.shein.com', path: '/' },
-      { name: 'site_uid', value: 'kw', domain: '.shein.com', path: '/' },
+      { name: 'currency', value: 'USD', domain: '.shein.com', path: '/' },
+      { name: 'country', value: 'US', domain: '.shein.com', path: '/' },
+      { name: 'site_uid', value: 'us', domain: '.shein.com', path: '/' },
       { name: 'lang', value: 'ar', domain: '.shein.com', path: '/' }
     ]);
 
