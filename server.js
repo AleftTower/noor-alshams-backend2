@@ -105,40 +105,54 @@ function extractRedirectUrl(html, baseUrl) {
     /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^;]*;\s*url=([^"'>\s]+)/i,
     /<link[^>]+rel=["']?canonical["']?[^>]+href=["']([^"']+)/i,
     /<meta[^>]+property=["']?og:url["']?[^>]+content=["']([^"']+)/i,
-    /(https?:\/\/(?:[a-z0-9-]+\.)?shein\.com\/[^\s"'<>\\)]+)/i
+    /(?:location\.href|location\.replace|window\.open)\s*=\s*["']([^"']+)["']/i,
+    /(https?:\/\/(?:[a-z0-9-]+\.)?(?:shein\.com|shein\.top|onelink\.shein\.com|api-shein\.shein\.com)\/[^\s"'<>\\)]+)/i
   ];
 
   for (const re of patterns) {
     const m = html.match(re);
     if (m && m[1]) {
       try {
-        return new URL(m[1].replace(/&amp;/g, '&'), baseUrl).toString();
+        const candidate = new URL(m[1].replace(/&amp;/g, '&'), baseUrl).toString();
+        if (candidate !== baseUrl) return candidate;
       } catch (_) {}
     }
   }
   return null;
 }
 
-async function fetchHtml(targetUrl, referer) {
+function extractCookiePair(setCookieHeader) {
+  if (!setCookieHeader) return '';
+  return setCookieHeader
+    .split(',')
+    .map((part) => part.split(';')[0].trim())
+    .filter((pair) => pair.includes('='))
+    .join('; ');
+}
+
+async function fetchHtml(targetUrl, referer, cookieHeader = '') {
   const headers = {
     'User-Agent':
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
     Accept:
       'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
     'Accept-Language': 'ar-IQ,ar;q=0.9,en-US;q=0.8,en;q=0.7',
     'Cache-Control': 'no-cache'
   };
   if (referer) headers.Referer = referer;
+  if (cookieHeader) headers.Cookie = cookieHeader;
 
   const response = await fetch(targetUrl, {
     redirect: 'follow',
     headers
   });
+  const setCookie = response.headers.get('set-cookie') || '';
   const html = await response.text();
   return {
     status: response.status,
     finalUrl: response.url,
-    html
+    html,
+    setCookie
   };
 }
 
@@ -152,27 +166,40 @@ app.post('/api/calculate', async (req, res) => {
   }
 
   try {
-    const initialUrl = url.trim();
-    let { status, finalUrl, html } = await fetchHtml(initialUrl);
-    let items = parseSheinItems(html);
-    let resolvedUrl = null;
+    let currentUrl = url.trim();
+    let cookieJar = '';
+    let referer = '';
+    let status = 200;
+    let finalUrl = currentUrl;
+    let html = '';
+    let items = [];
+    const hops = [];
 
-    if (!items.length) {
-      const nextUrl = extractRedirectUrl(html, finalUrl);
-      if (nextUrl && nextUrl !== finalUrl) {
-        resolvedUrl = nextUrl;
-        const second = await fetchHtml(nextUrl, finalUrl);
-        status = second.status;
-        finalUrl = second.finalUrl;
-        html = second.html;
-        items = parseSheinItems(html);
+    for (let hop = 0; hop < 3; hop++) {
+      const resHop = await fetchHtml(currentUrl, referer, cookieJar);
+      status = resHop.status;
+      finalUrl = resHop.finalUrl;
+      html = resHop.html;
+
+      const newCookies = extractCookiePair(resHop.setCookie);
+      if (newCookies) {
+        cookieJar = cookieJar ? `${cookieJar}; ${newCookies}` : newCookies;
       }
+
+      hops.push(finalUrl);
+      items = parseSheinItems(html);
+      if (items.length > 0) break;
+
+      const nextUrl = extractRedirectUrl(html, finalUrl);
+      if (!nextUrl || hops.includes(nextUrl)) break;
+      referer = finalUrl;
+      currentUrl = nextUrl;
     }
 
     console.log('[SHEIN CHECK]', {
       status,
       finalUrl,
-      resolvedUrl,
+      hopsCount: hops.length,
       htmlLength: html.length,
       itemsFound: items.length
     });
@@ -181,8 +208,9 @@ app.post('/api/calculate', async (req, res) => {
       return res.status(422).json({
         success: false,
         finalUrl,
+        reason: 'app_link_or_blocked',
         error:
-          'لم نتمكن من قراءة تفاصيل السلة تلقائياً. تأكدي أن الرابط لمشاركة السلة وليس رابط حساب خاص.'
+          'لم نتمكن من قراءة تفاصيل السلة تلقائياً (قد يكون الرابط تحويل تطبيق أو محجوباً على السيرفر).'
       });
     }
 
