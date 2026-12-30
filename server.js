@@ -1,12 +1,8 @@
-import express from 'express';
-import cors from 'cors';
-import fs from 'fs';
-import path from 'path';
-import crypto from 'crypto';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const express = require('express');
+const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -71,57 +67,14 @@ function isProductOnlyUrl(url = '') {
 
 function sanitizeOrderId(raw = '') {
   const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  return cleaned || `Q-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-}
-
-function escapeHtml(value = '') {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function getBaseUrl(req) {
-  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-  const host = req.get('host');
-  return `${proto}://${host}`;
-}
-
-app.use(cors());
-app.use(express.json({ limit: '2mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.static(__dirname));
-
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
-});
-
-app.post('/api/calculate', async (req, res) => {
-  const url = String(req.body?.url || '').trim();
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return res.status(400).json({
-      success: false,
-      error: 'ضع رابط السلة كامله وليس منتج واحد !'
-    });
-  }
-
-  if (isProductOnlyUrl(url)) {
-    return res.status(400).json({
-      success: false,
-      code: 'SHEIN_PROTECTED',
-      error: 'ضع رابط السلة كامله وليس منتج واحد !'
-    });
-  }
-
-  try {
-    const response = await fetch(`${WORKER_URL}/scrape`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(45000)
-    });
+  return cleaned || `Q-${crypto.randomBytes(4).toString('hex').toUpperCase()}`; }  function escapeHtml(value = '') { return String(value) .replace(/&/g, '&amp;') .replace(/</g, '&lt;') .replace(/>/g, '&gt;') .replace(/"/g, '&quot;') .replace(/'/g, '&#39;'); }  function getBaseUrl(req) { const proto = (req.headers['x-forwarded-proto'] \vert{}\vert{} req.protocol \vert{}\vert{} 'https').split(',')[0].trim(); const host = req.get('host'); return `${proto}://${host}`; }  async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) { if (typeof fetch === 'function') { return fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) }); } const nodeFetch = require('node-fetch'); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { return await nodeFetch(url, { ...options, signal: controller.signal }); } finally { clearTimeout(timer); } }  app.use(cors()); app.use(express.json({ limit: '2mb' })); app.use(express.static(path.join(__dirname, 'public'))); app.use(express.static(__dirname));  app.get('/health', (_req, res) => { res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) }); });  app.post('/api/calculate', async (req, res) => { const url = String(req.body?.url \vert{}\vert{} '').trim(); if (!url \vert{}\vert{} !/^https?:\/\//i.test(url)) { return res.status(400).json({ success: false, error: 'ضع رابط السلة كامله وليس منتج واحد !' }); }  if (isProductOnlyUrl(url)) { return res.status(400).json({ success: false, code: 'SHEIN_PROTECTED', error: 'ضع رابط السلة كامله وليس منتج واحد !' }); }  try { const response = await fetchWithTimeout( `${WORKER_URL}/scrape`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      },
+      45000
+    );
 
     const data = await response.json().catch(() => ({}));
 
@@ -236,7 +189,7 @@ app.get('/s/:id', (req, res) => {
       <div style="display:flex;gap:12px;align-items:center;border:1px solid ${repeated ? '#fda4af' : '#e2e8f0'};background:${repeated ? '#fff1f2' : '#f8fafc'};border-radius:16px;padding:12px">
         ${img}
         <div style="flex:1;min-width:0">
-          <div style="font-weight:800;font-size:13px;color:#0f172a">${idx + 1}. ${escapeHtml(item.name || 'منتج من شي إن')}</div>
+          <div style="font-weight:800;font-size:13px;color:#0f172a">${idx + 1}.${escapeHtml(item.name || 'منتج من شي إن')}</div>
           ${item.variant ? `<div style="font-size:11px;color:#64748b;margin-top:2px">${escapeHtml(item.variant)}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">
             ${
@@ -254,10 +207,8 @@ app.get('/s/:id', (req, res) => {
 
   const customer = order.customer || {};
   const customerLines = [
-    customer.fullName ? `الاسم: ${escapeHtml(customer.fullName)}` : '',
-    customer.phoneMain ? `الهاتف: ${escapeHtml(customer.phoneMain)}` : '',
-    customer.governorate ? `المحافظة: ${escapeHtml(customer.governorate)}` : '',
-    customer.area ? `المنطقة: ${escapeHtml(customer.area)}` : ''
+    customer.fullName ? `الاسم: ${escapeHtml(customer.fullName)}` : '', customer.phoneMain ? `الهاتف: ${escapeHtml(customer.phoneMain)}` : '',
+    customer.governorate ? `المحافظة: ${escapeHtml(customer.governorate)}` : '', customer.area ? `المنطقة: ${escapeHtml(customer.area)}` : ''
   ]
     .filter(Boolean)
     .join(' • ');
@@ -301,47 +252,4 @@ app.get('/s/:id', (req, res) => {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:flex-start">
             <div>
-              <div style="font-size:11px;opacity:.85">السعر الكلي</div>
-              <div style="font-size:28px;font-weight:900">${Number(order.totalIqd || 0).toLocaleString('en-US')} د.ع</div>
-            </div>
-            <div style="text-align:left;font-size:12px">
-              <div>$${Number(order.totalUsd || 0).toFixed(2)}</div>
-              <div style="opacity:.85">شحن مجاني</div>
-            </div>
-          </div>
-          <div class="grid">
-            <div><div style="font-size:10px;opacity:.85">عدد القطع</div><div style="font-weight:900">${Number(order.totalQty || 0)}</div></div>
-            <div><div style="font-size:10px;opacity:.85">المنتجات</div><div style="font-weight:900">${Number(order.productsCount || 0)}</div></div>
-            <div><div style="font-size:10px;opacity:.85">قطع مكررة</div><div style="font-weight:900">${Number(order.repeatedCount || 0)}</div></div>
-            <div><div style="font-size:10px;opacity:.85">سعر الصرف</div><div style="font-weight:900">${Number(order.exchangeRate || DEFAULT_RATE).toLocaleString('en-US')}</div></div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px">${itemsHtml}</div>
-      </div>
-    </div>
-    <div class="actions">
-      <button class="btn-img" onclick="saveImg()">حفظ صورة</button>
-      <button class="btn-pdf" onclick="window.print()">تنزيل PDF</button>
-    </div>
-  </div>
-  <script>
-    async function saveImg() {
-      const el = document.getElementById('sheet');
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-      const a = document.createElement('a');
-      a.download = '${escapeHtml(order.code)}.png';
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-    }
-  </script>
-</body>
-</html>`);
-});
-
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+              <div style="font-size:11px;opacity:.85">
