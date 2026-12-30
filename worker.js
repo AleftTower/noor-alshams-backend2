@@ -66,7 +66,7 @@ function parsePrice(raw) {
   return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
 }
 
-function detectCurrencyFromPriceObj(priceObj, node, fallback = 'KWD') {
+function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
   const symbolText = [
     priceObj?.currency,
     priceObj?.amountWithSymbol,
@@ -111,24 +111,23 @@ function extractPriceUsdFromNode(node) {
     node?.sale_price,
     node?.currentPrice,
     node?.current_price,
+    node?.showUnitPriceInfo?.price,
+    node?.priceData?.unitPrice?.price,
     node?.retailPrice,
     node?.retail_price
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
-    const amt = parsePrice(p.amount ?? p.value ?? p.price);
     const cur = detectCurrencyFromPriceObj(p, node, 'USD');
-
-    if (amt !== null && cur === 'KWD') {
-      const converted = normalizePriceToUsd(amt, 'KWD');
-      return { priceUsd: converted, raw: amt, currency: 'KWD', source: 'kwd_amount' };
-    }
-
+    const amt = parsePrice(p.amount ?? p.value ?? p.price);
     const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
+
     if (usdAmount !== null) {
       return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount' };
     }
-
+    if (cur === 'USD' && amt !== null) {
+      return { priceUsd: amt, raw: amt, currency: 'USD', source: 'shein_usd_amount' };
+    }
     if (amt !== null) {
       return { priceUsd: normalizePriceToUsd(amt, cur), raw: amt, currency: cur, source: 'priceObj' };
     }
@@ -205,9 +204,6 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   );
 
   if (isCartContext && looksLikeProduct) {
-    if (out.length === 0) {
-  console.log('[worker] FULL ITEM KEYS:', JSON.stringify(node));
-}
     const qty = Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1);
     out.push({
       name: String(name).trim().slice(0, 140),
@@ -320,8 +316,8 @@ app.post('/scrape', async (req, res) => {
 
     await context.addCookies([
       { name: 'currency', value: 'USD', domain: '.shein.com', path: '/' },
-      { name: 'country', value: 'US', domain: '.shein.com', path: '/' },
-      { name: 'site_uid', value: 'us', domain: '.shein.com', path: '/' },
+      { name: 'country', value: 'KW', domain: '.shein.com', path: '/' },
+      { name: 'site_uid', value: 'kw', domain: '.shein.com', path: '/' },
       { name: 'lang', value: 'ar', domain: '.shein.com', path: '/' }
     ]);
 
@@ -365,7 +361,7 @@ app.post('/scrape', async (req, res) => {
       }
     });
 
-    console.log('[worker] navigating (KW)...');
+    console.log('[worker] navigating (KW/USD)...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page
       .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 })
