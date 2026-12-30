@@ -13,9 +13,8 @@ const API_CACHE_TTL_MS = 5 * 60 * 1000;
 
 app.use(express.json({ limit: '512kb' }));
 
-// خدمة ملفات الواجهة (index.html, favicon.png, إلخ)
-// إذا ملفاتك بمجلد public استبدل __dirname بـ path.join(__dirname, 'public')
-app.use(express.static(__dirname));
+// خدمة ملفات الواجهة من مجلد public (index.html, favicon.png, إلخ)
+app.use(express.static(path.join(__dirname, 'public')));
 
 const calcCache = new Map();
 const ordersStore = new Map();
@@ -173,9 +172,9 @@ app.get('/api/orders/:code', (req, res) => {
   res.json({ ok: true, order });
 });
 
-// أي مسار ثاني يرجّع index.html
+// أي مسار ثاني يرجّع index.html من مجلد public
 app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.listen(PORT, () => {
