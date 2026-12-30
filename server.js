@@ -1,186 +1,149 @@
-const express = require('express');
-const path = require('path');
+import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const EXCHANGE_RATE = 1450;
-const WORKER_URL = (process.env.WORKER_URL || '').trim();
-const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 500;
+const WORKER_URL = (process.env.WORKER_URL || 'https://workerfortnite3.up.railway.app').replace(/\/+$/, '');
+const DEFAULT_RATE = Number(process.env.EXCHANGE_RATE || 1450);
+const DELIVERY_FEE_IQD = Number(process.env.DELIVERY_FEE_IQD || 5000);
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+const DATA_DIR = path.join(__dirname, 'data');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const memoryOrders = new Map();
 
-const responseCache = new Map();
-
-function normalizeCacheKey(rawUrl) {
+function ensureStorageDir() {
   try {
-    const parsed = new URL(rawUrl);
-    parsed.hash = '';
-    return parsed.toString();
-  } catch {
-    return rawUrl.trim();
-  }
-}
-
-function getCached(key) {
-  const entry = responseCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    responseCache.delete(key);
-    return null;
-  }
-  return entry.data;
-}
-
-function setCached(key, data) {
-  if (responseCache.has(key)) {
-    responseCache.delete(key);
-  }
-  responseCache.set(key, {
-    data,
-    expiresAt: Date.now() + CACHE_TTL_MS
-  });
-
-  while (responseCache.size > MAX_CACHE_ENTRIES) {
-    const oldestKey = responseCache.keys().next().value;
-    responseCache.delete(oldestKey);
-  }
-}
-
-function isAllowedUrl(rawUrl) {
-  try {
-    const parsed = new URL(rawUrl);
-    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
-    return (
-      /(^|\.)shein\.com$|(^|\.)shein\.co\.uk$|(^|\.)shein\.kw$|(^|\.)onelink\.me$|(^|\.)shein\.top$/i.test(
-        parsed.hostname
-      ) || parsed.hostname.includes('shein')
-    );
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(ORDERS_FILE)) {
+      fs.writeFileSync(ORDERS_FILE, '{}', 'utf8');
+    }
+    return true;
   } catch {
     return false;
   }
 }
 
-function sanitizeItems(rawItems) {
-  if (!Array.isArray(rawItems)) return [];
-  return rawItems
-    .map((item) => {
-      const baseName = String(item?.name || 'منتج من شي إن').trim().slice(0, 140);
-      const variant = String(item?.variant || '').trim().slice(0, 80);
-      const name = variant && !baseName.includes(variant) ? `${baseName} (${variant})` : baseName;
-      const quantity = Math.max(1, parseInt(item?.quantity || 1, 10) || 1);
-      const priceUsd = Number(item?.priceUsd);
-      const image = typeof item?.image === 'string' ? item.image.trim() : '';
+const canPersistToDisk = ensureStorageDir();
 
-      if (!Number.isFinite(priceUsd) || priceUsd <= 0) return null;
-      return {
-        name,
-        quantity,
-        priceUsd: Number(priceUsd.toFixed(2)),
-        image
-      };
-    })
-    .filter(Boolean);
-}
-
-async function scrapeViaWorker(rawUrl) {
-  if (!WORKER_URL) return null;
-
-  const endpoint = `${WORKER_URL.replace(/\/+$/, '')}/scrape`;
-  const headers = { 'Content-Type': 'application/json' };
-  if (WORKER_TOKEN) {
-    headers['x-worker-token'] = WORKER_TOKEN;
+function loadAllOrders() {
+  if (!canPersistToDisk) return Object.fromEntries(memoryOrders.entries());
+  try {
+    const raw = fs.readFileSync(ORDERS_FILE, 'utf8');
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return Object.fromEntries(memoryOrders.entries());
   }
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ url: rawUrl }),
-    signal: AbortSignal.timeout(30000)
-  });
-
-  const data = await res.json().catch(() => ({}));
-  return {
-    ok: res.ok && Boolean(data?.success),
-    status: res.status,
-    data
-  };
 }
+
+function saveOrderRecord(id, record) {
+  memoryOrders.set(id, record);
+  if (!canPersistToDisk) return;
+  try {
+    const all = loadAllOrders();
+    all[id] = record;
+    fs.writeFileSync(ORDERS_FILE, JSON.stringify(all, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[orders] disk write failed:', err.message);
+  }
+}
+
+function getOrderRecord(id) {
+  if (memoryOrders.has(id)) return memoryOrders.get(id);
+  const all = loadAllOrders();
+  return all[id] || null;
+}
+
+function isProductOnlyUrl(url = '') {
+  return (
+    /-p-\d+/i.test(url) ||
+    /\/goods-p-/i.test(url) ||
+    (/\.html(\?|$)/i.test(url) && !/cart\/share/i.test(url))
+  );
+}
+
+function sanitizeOrderId(raw = '') {
+  const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  return cleaned || `Q-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+}
+
+function escapeHtml(value = '') {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getBaseUrl(req) {
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.get('host');
+  return `${proto}://${host}`;
+}
+
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
 
 app.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    workerConfigured: Boolean(WORKER_URL),
-    cacheSize: responseCache.size
-  });
+  res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
 });
 
 app.post('/api/calculate', async (req, res) => {
-  const rawUrl = String(req.body?.url || '').trim();
-  if (!isAllowedUrl(rawUrl)) {
+  const url = String(req.body?.url || '').trim();
+  if (!url || !/^https?:\/\//i.test(url)) {
     return res.status(400).json({
       success: false,
-      error: 'الرابط غير صالح أو ليس من روابط مشاركة SHEIN.'
+      error: 'ضع رابط السلة كامله وليس منتج واحد !'
     });
   }
 
-  const cacheKey = normalizeCacheKey(rawUrl);
-  const cached = getCached(cacheKey);
-  if (cached) {
-    return res.json({ ...cached, cached: true });
+  if (isProductOnlyUrl(url)) {
+    return res.status(400).json({
+      success: false,
+      code: 'SHEIN_PROTECTED',
+      error: 'ضع رابط السلة كامله وليس منتج واحد !'
+    });
   }
 
   try {
-    if (!WORKER_URL) {
-      return res.status(422).json({
+    const response = await fetch(`${WORKER_URL}/scrape`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(45000)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || !Array.isArray(data.items) || !data.items.length) {
+      const resolvedUrl = String(data.resolvedUrl || '');
+      const isProtected = Boolean(data.captchaDetected) || isProductOnlyUrl(resolvedUrl);
+      return res.status(isProtected ? 422 : 502).json({
         success: false,
-        code: 'SHEIN_PROTECTED',
-        error:
-          'رابط السلة محمي من SHEIN ولا يمكن قراءته تلقائياً بدون خدمة الجلب (WORKER_URL). استخدم الحساب اليدوي بالأسفل.'
+        code: isProtected ? 'SHEIN_PROTECTED' : 'WORKER_EMPTY',
+        resolvedUrl,
+        error: isProtected
+          ? 'ضع رابط السلة كامله وليس منتج واحد !'
+          : (data.error || 'تعذر الوصول إلى خدمة جلب السلة حالياً. استخدم الحساب اليدوي بالأسفل.')
       });
     }
 
-    const workerResult = await scrapeViaWorker(rawUrl);
-    const items = sanitizeItems(workerResult?.data?.items);
-
-    if (!workerResult?.ok || !items.length) {
-      return res.status(422).json({
-        success: false,
-        code: workerResult?.data?.code || 'SHEIN_PROTECTED',
-        captchaDetected: Boolean(workerResult?.data?.captchaDetected),
-        resolvedUrl: workerResult?.data?.resolvedUrl || rawUrl,
-        error:
-          workerResult?.data?.error ||
-          'تعذر قراءة قطع السلة تلقائياً بسبب حماية SHEIN. استخدم الحساب اليدوي بالأسفل.'
-      });
-    }
-
+    const exchangeRate = Number(data.exchangeRate || DEFAULT_RATE);
     const totalUsd = Number(
-      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
+      data.totalUsd ??
+        data.items.reduce((sum, item) => sum + (Number(item.priceUsd) || 0) * (Number(item.quantity) || 1), 0)
     );
 
-    const payload = {
+    return res.json({
       success: true,
-      resolvedUrl: workerResult.data.resolvedUrl || rawUrl,
-      exchangeRate: EXCHANGE_RATE,
-      totalUsd,
-      items
-    };
-
-    setCached(cacheKey, payload);
-    return res.json(payload);
-  } catch (err) {
-    console.error('[api/calculate error]', err?.message || err);
-    return res.status(502).json({
-      success: false,
-      code: 'WORKER_UNAVAILABLE',
-      error: 'تعذر الوصول إلى خدمة جلب السلة حالياً. استخدم الحساب اليدوي بالأسفل.'
-    });
-  }
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT} (worker=${WORKER_URL || 'disabled'})`);
-});
+      title: data.title ||
