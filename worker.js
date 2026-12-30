@@ -24,17 +24,10 @@ function getCached(key) {
 }
 
 function setCached(key, value) {
-  if (cache.has(key)) {
-    cache.delete(key);
-  }
-  cache.set(key, {
-    value,
-    expiresAt: Date.now() + CACHE_TTL_MS
-  });
-
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   while (cache.size > MAX_CACHE_ENTRIES) {
-    const oldestKey = cache.keys().next().value;
-    cache.delete(oldestKey);
+    cache.delete(cache.keys().next().value);
   }
 }
 
@@ -49,10 +42,7 @@ async function getBrowser() {
         '--disable-blink-features=AutomationControlled'
       ]
     };
-
-    if (PROXY_URL) {
-      launchOptions.proxy = { server: PROXY_URL };
-    }
+    if (PROXY_URL) launchOptions.proxy = { server: PROXY_URL };
 
     console.log('[worker] launching chromium...');
     browserPromise = chromium.launch(launchOptions).catch((err) => {
@@ -66,29 +56,53 @@ async function getBrowser() {
 
 function parsePrice(raw) {
   if (typeof raw === 'number') {
-    return Number.isFinite(raw) && raw > 0 && raw < 5000 ? raw : null;
+    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? raw : null;
   }
   if (typeof raw !== 'string') return null;
   const match = raw.replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
   if (!match) return null;
   const val = parseFloat(match[1]);
-  return Number.isFinite(val) && val > 0 && val < 5000 ? val : null;
+  return Number.isFinite(val) && val > 0 && val < 50000 ? val : null;
+}
+
+function normalizePriceToUsd(amount, currency = 'USD') {
+  const code = String(currency || 'USD').toUpperCase().trim();
+  const rates = {
+    USD: 1,
+    KWD: 3.25,
+    KD: 3.25,
+    SAR: 0.266,
+    AED: 0.272,
+    QAR: 0.274,
+    BHD: 2.65
+  };
+  const factor = rates[code] ?? 1;
+  return Number((amount * factor).toFixed(2));
 }
 
 function collectFromJson(node, out, depth = 0) {
-  if (!node || depth > 8 || out.length >= 40) return;
+  if (!node || depth > 10 || out.length >= 60) return;
   if (Array.isArray(node)) {
     for (const item of node) collectFromJson(item, out, depth + 1);
     return;
   }
   if (typeof node !== 'object') return;
 
-  const name = node.name || node.goods_name || node.goodsName || node.title || '';
+  const name =
+    node.name ||
+    node.goods_name ||
+    node.goodsName ||
+    node.title ||
+    node.product_name ||
+    '';
+
   const image =
     node.image ||
     node.goods_img ||
     node.goodsImg ||
+    node.goods_thumb ||
     node.mainImage ||
+    node.thumbnail ||
     (Array.isArray(node.images) ? node.images[0] : '');
 
   const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers;
@@ -98,22 +112,33 @@ function collectFromJson(node, out, depth = 0) {
     node.salePrice ??
     node.sale_price?.amount ??
     node.sale_price ??
+    node.retailPrice?.amount ??
+    node.retailPrice ??
+    node.unit_price ??
     node.price;
+
+  const currency =
+    offers?.priceCurrency ||
+    node.currency ||
+    node.salePrice?.currency ||
+    node.sale_price?.currency ||
+    'USD';
 
   const variant =
     node.variant ||
     node.attr_value ||
+    node.sale_attr ||
     node.color_name ||
     node.size ||
     '';
 
-  const priceUsd = parsePrice(rawPrice);
-  if (name && priceUsd) {
+  const parsed = parsePrice(rawPrice);
+  if (name && parsed) {
     out.push({
       name: String(name).trim().slice(0, 140),
       variant: String(variant || '').trim().slice(0, 80),
-      quantity: Math.max(1, parseInt(node.quantity || node.qty || 1, 10) || 1),
-      priceUsd,
+      quantity: Math.max(1, parseInt(node.quantity || node.qty || node.goods_num || 1, 10) || 1),
+      priceUsd: normalizePriceToUsd(parsed, currency),
       image: typeof image === 'string' ? image : ''
     });
   }
@@ -133,29 +158,60 @@ function dedupeItems(items) {
   });
 }
 
+async function safeEvaluateDom(page, retries = 3) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await page.evaluate(() => {
+        const ogTitle = document.querySelector('meta[property="og:title"]')?.content || '';
+        const ogImage = document.querySelector('meta[property="og:image"]')?.content || '';
+        const bodyText = document.body?.innerText || '';
+        const hasCaptcha = /captcha|verify|robot|security check/i.test(bodyText);
+
+        const imgs = [...document.querySelectorAll('img')]
+          .map((img) => ({
+            src: img.currentSrc || img.src || img.getAttribute('data-src') || '',
+            alt: img.alt || ''
+          }))
+          .filter((i) => /sheinimg\.com|imgltstatic\.com/i.test(i.src));
+
+        const ldScripts = [...document.querySelectorAll('script[type="application/ld+json"]')]
+          .map((s) => s.textContent || '')
+          .map((raw) => {
+            try {
+              return JSON.parse(raw);
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean);
+
+        return { ogTitle, ogImage, hasCaptcha, imgs, ldScripts };
+      });
+    } catch (err) {
+      const msg = String(err?.message || '');
+      const isContextDestroyed = msg.includes('Execution context was destroyed');
+      if (!isContextDestroyed || attempt === retries) throw err;
+      console.log(`[worker] context destroyed, retrying evaluate (${attempt}/${retries})...`);
+      await page.waitForTimeout(1200);
+    }
+  }
+}
+
 app.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    cacheSize: cache.size,
-    proxyConfigured: Boolean(PROXY_URL)
-  });
+  res.json({ ok: true, cacheSize: cache.size, proxyConfigured: Boolean(PROXY_URL) });
 });
 
 app.post('/scrape', async (req, res) => {
   if (WORKER_TOKEN) {
     const token = String(req.headers['x-worker-token'] || '').trim();
     if (token !== WORKER_TOKEN) {
-      console.warn('[worker] unauthorized request');
       return res.status(401).json({ success: false, error: 'Unauthorized worker token' });
     }
   }
 
   const url = String(req.body?.url || '').trim();
   console.log('[worker] received:', url || '(empty)');
-
-  if (!url) {
-    return res.status(400).json({ success: false, error: 'Missing url' });
-  }
+  if (!url) return res.status(400).json({ success: false, error: 'Missing url' });
 
   const cached = getCached(url);
   if (cached) {
@@ -169,15 +225,16 @@ app.post('/scrape', async (req, res) => {
   try {
     const browser = await getBrowser();
     context = await browser.newContext({
-      locale: 'en-US',
+      locale: 'ar',
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     });
 
     const page = await context.newPage();
-    page.setDefaultTimeout(25000);
+    page.setDefaultTimeout(30000);
 
     const interceptedItems = [];
+    const apiUrls = [];
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -188,8 +245,12 @@ app.post('/scrape', async (req, res) => {
     });
 
     page.on('response', async (response) => {
+      const reqUrl = response.url();
       const contentType = response.headers()['content-type'] || '';
-      if (!contentType.includes('application/json')) return;
+      if (!contentType.includes('application/json') && !/cart|share|goods/i.test(reqUrl)) return;
+
+      if (apiUrls.length < 25) apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
+
       try {
         const json = await response.json();
         collectFromJson(json, interceptedItems);
@@ -200,50 +261,39 @@ app.post('/scrape', async (req, res) => {
 
     console.log('[worker] navigating...');
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(4000);
+    await page.waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(4500);
 
-    const domData = await page.evaluate(() => {
-      const ogTitle = document.querySelector('meta[property="og:title"]')?.content || '';
-      const ogImage = document.querySelector('meta[property="og:image"]')?.content || '';
-      const bodyText = document.body?.innerText || '';
-      const hasCaptcha = /captcha|verify|robot|security check/i.test(bodyText);
-
-      const ldScripts = [...document.querySelectorAll('script[type="application/ld+json"]')]
-        .map((s) => s.textContent || '')
-        .map((raw) => {
-          try {
-            return JSON.parse(raw);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
-
-      return { ogTitle, ogImage, hasCaptcha, ldScripts };
-    });
+    const domData = await safeEvaluateDom(page);
 
     const domItems = [];
-    for (const ld of domData.ldScripts) {
-      collectFromJson(ld, domItems);
-    }
+    for (const ld of domData.ldScripts) collectFromJson(ld, domItems);
 
     let items = dedupeItems([...interceptedItems, ...domItems]);
 
-    if (!items.length && (domData.ogTitle || domData.ogImage)) {
+    if (!items.length && (domData.ogTitle || domData.ogImage || domData.imgs.length)) {
       const priceMatch = await page.evaluate(() => {
         const txt = document.body?.innerText || '';
-        const match = txt.match(/(?:US\$|\$|USD|KWD|KD)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
-        return match ? parseFloat(match[1]) : 0;
+        const match = txt.match(/(?:US\$|\$|USD|KWD|KD|SAR|AED)\s*([0-9]+(?:\.[0-9]{1,2})?)/i);
+        return match ? { amount: parseFloat(match[1]), currency: match[0] } : null;
       });
 
-      if (priceMatch > 0) {
+      if (priceMatch?.amount > 0) {
+        const currency = /KWD|KD/i.test(priceMatch.currency)
+          ? 'KWD'
+          : /SAR/i.test(priceMatch.currency)
+            ? 'SAR'
+            : /AED/i.test(priceMatch.currency)
+              ? 'AED'
+              : 'USD';
+
         items = [
           {
-            name: domData.ogTitle || 'منتج من SHEIN',
+            name: domData.ogTitle || domData.imgs[0]?.alt || 'منتج من SHEIN',
             variant: '',
             quantity: 1,
-            priceUsd: priceMatch,
-            image: domData.ogImage || ''
+            priceUsd: normalizePriceToUsd(priceMatch.amount, currency),
+            image: domData.ogImage || domData.imgs[0]?.src || ''
           }
         ];
       }
@@ -255,7 +305,9 @@ app.post('/scrape', async (req, res) => {
       console.log('[worker] no items:', {
         elapsedMs,
         captcha: domData.hasCaptcha,
-        resolvedUrl: page.url()
+        resolvedUrl: page.url(),
+        imgsCount: domData.imgs.length,
+        apiUrls
       });
 
       return res.status(422).json({
@@ -263,7 +315,7 @@ app.post('/scrape', async (req, res) => {
         code: 'SHEIN_PROTECTED',
         captchaDetected: domData.hasCaptcha,
         resolvedUrl: page.url(),
-        error: 'تعذر استخراج القطع تلقائياً بسبب حماية SHEIN أو التحقق.'
+        error: 'تعذر استخراج القطع تلقائياً من صفحة مشاركة السلة.'
       });
     }
 
@@ -271,19 +323,8 @@ app.post('/scrape', async (req, res) => {
       items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
     );
 
-    const payload = {
-      success: true,
-      resolvedUrl: page.url(),
-      totalUsd,
-      items
-    };
-
-    console.log('[worker] success:', {
-      elapsedMs,
-      count: items.length,
-      totalUsd
-    });
-
+    const payload = { success: true, resolvedUrl: page.url(), totalUsd, items };
+    console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd });
     setCached(url, payload);
     return res.json(payload);
   } catch (err) {
@@ -295,9 +336,7 @@ app.post('/scrape', async (req, res) => {
       error: 'فشل تشغيل جلسة المتصفح لجلب السلة.'
     });
   } finally {
-    if (context) {
-      await context.close().catch(() => {});
-    }
+    if (context) await context.close().catch(() => {});
   }
 });
 
