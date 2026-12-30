@@ -306,6 +306,20 @@ app.post('/scrape', async (req, res) => {
   console.log('[worker] received:', url || '(empty)');
   if (!url) return res.status(400).json({ success: false, error: 'Missing url' });
 
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return res.status(400).json({ success: false, error: 'Invalid url' });
+  }
+
+  if (
+    !/^https?:$/.test(parsedUrl.protocol) ||
+    !/shein\.com|onelink\.shein\.com|shein\.top/i.test(parsedUrl.hostname)
+  ) {
+    return res.status(400).json({ success: false, error: 'URL must be a valid SHEIN link' });
+  }
+
   const cached = getCached(url);
   if (cached) {
     console.log('[worker] cache hit:', { count: cached.items?.length || 0, totalUsd: cached.totalUsd });
