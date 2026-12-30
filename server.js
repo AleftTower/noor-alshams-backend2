@@ -81,12 +81,12 @@ function parseSheinItems(html) {
           const quantity = Number(g.quantity || g.num || g.count || 1) || 1;
           const priceUsd = normalizePrice(
             g.salePrice ??
-            g.sale_price ??
-            g.retailPrice ??
-            g.retail_price ??
-            g.unit_price ??
-            g.price ??
-            0
+              g.sale_price ??
+              g.retailPrice ??
+              g.retail_price ??
+              g.unit_price ??
+              g.price ??
+              0
           );
           let image = g.goods_img || g.goodsImg || g.goods_thumb || g.image || g.picUrl || '';
           if (image && image.startsWith('//')) image = 'https:' + image;
@@ -100,6 +100,48 @@ function parseSheinItems(html) {
   return [];
 }
 
+function extractRedirectUrl(html, baseUrl) {
+  const patterns = [
+    /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^;]*;\s*url=([^"'>\s]+)/i,
+    /<link[^>]+rel=["']?canonical["']?[^>]+href=["']([^"']+)/i,
+    /<meta[^>]+property=["']?og:url["']?[^>]+content=["']([^"']+)/i,
+    /(https?:\/\/(?:[a-z0-9-]+\.)?shein\.com\/[^\s"'<>\\)]+)/i
+  ];
+
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m && m[1]) {
+      try {
+        return new URL(m[1].replace(/&amp;/g, '&'), baseUrl).toString();
+      } catch (_) {}
+    }
+  }
+  return null;
+}
+
+async function fetchHtml(targetUrl, referer) {
+  const headers = {
+    'User-Agent':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    Accept:
+      'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'ar-IQ,ar;q=0.9,en-US;q=0.8,en;q=0.7',
+    'Cache-Control': 'no-cache'
+  };
+  if (referer) headers.Referer = referer;
+
+  const response = await fetch(targetUrl, {
+    redirect: 'follow',
+    headers
+  });
+  const html = await response.text();
+  return {
+    status: response.status,
+    finalUrl: response.url,
+    html
+  };
+}
+
 app.post('/api/calculate', async (req, res) => {
   const { url } = req.body || {};
   if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
@@ -110,25 +152,27 @@ app.post('/api/calculate', async (req, res) => {
   }
 
   try {
-    const response = await fetch(url.trim(), {
-      redirect: 'follow',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-        'Accept':
-          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'ar-IQ,ar;q=0.9,en-US;q=0.8,en;q=0.7',
-        'Cache-Control': 'no-cache'
-      }
-    });
+    const initialUrl = url.trim();
+    let { status, finalUrl, html } = await fetchHtml(initialUrl);
+    let items = parseSheinItems(html);
+    let resolvedUrl = null;
 
-    const finalUrl = response.url;
-    const html = await response.text();
-    const items = parseSheinItems(html);
+    if (!items.length) {
+      const nextUrl = extractRedirectUrl(html, finalUrl);
+      if (nextUrl && nextUrl !== finalUrl) {
+        resolvedUrl = nextUrl;
+        const second = await fetchHtml(nextUrl, finalUrl);
+        status = second.status;
+        finalUrl = second.finalUrl;
+        html = second.html;
+        items = parseSheinItems(html);
+      }
+    }
 
     console.log('[SHEIN CHECK]', {
-      status: response.status,
+      status,
       finalUrl,
+      resolvedUrl,
       htmlLength: html.length,
       itemsFound: items.length
     });
