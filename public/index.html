@@ -129,10 +129,6 @@
             animation: frostMarqueeScroll 26s linear infinite;
             will-change: transform;
         }
-        .frost-marquee-shell:hover .frost-marquee-track,
-        .frost-marquee-shell:active .frost-marquee-track {
-            animation-play-state: paused;
-        }
         .frost-marquee-group {
             display: flex;
             align-items: center;
@@ -226,7 +222,7 @@
 
         @keyframes gentlePulse {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.055); }
+            50% { transform: scale(1.045); }
         }
         .pulse-badge {
             cursor: pointer;
@@ -234,6 +230,7 @@
             transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .pulse-badge.is-pulsing {
+            opacity: 1;
             animation: gentlePulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
@@ -471,7 +468,7 @@
             <!-- HOME VIEW -->
             <div id="homeView" class="space-y-6">
                 <!-- Christmas Marquee Strip -->
-                <section class="frost-marquee-shell fade-stagger" style="animation-delay:0.03s" aria-label="عروض ومزايا الكرسمس">
+                <section class="frost-marquee-shell fade-stagger pulse-badge" style="animation-delay:0.03s" aria-label="عروض ومزايا الكرسمس">
                     <div class="frost-marquee-track">
                         <div class="frost-marquee-group">
                             <span class="frost-marquee-item">
@@ -579,7 +576,7 @@
                 <!-- Rotating SHEIN Trivia Box -->
                 <section class="pulse-badge liquid-card rounded-3xl p-4 sm:p-5 flex items-center gap-3.5 border-amber-300/25 fade-stagger" style="animation-delay:0.14s">
                     <div class="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 text-lg shrink-0">
-                        <i class="fa-solid fa-sparkles"></i>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-[11px] font-bold text-amber-200/90">معلومة سريعة عن SHEIN</p>
@@ -1523,7 +1520,7 @@
                 saveCurrentCartToStorage(true);
                 bumpPricedCount();
                 setCartViewMode(true);
-        if (data.needsReview) alert('تنبيه: تحقق من عدد القطع، وسنؤكد السعر قبل الطلب.');
+                if (data.needsReview) alert('تنبيه: تحقق من عدد القطع، وسنؤكد السعر قبل الطلب.');
             } catch (_) {
                 document.getElementById('manualFallbackBox').classList.remove('hidden');
                 showFeedback('تعذر الاتصال بالسيرفر، يمكنك استخدام الحساب اليدوي بالأسفل.', 'error');
@@ -1807,3 +1804,4 @@
     </script>
 </body>
 </html>
+```[cite: 10]
