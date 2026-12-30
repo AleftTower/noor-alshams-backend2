@@ -163,7 +163,6 @@ app.get('/favicon.png', (_req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.static(__dirname));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
@@ -199,7 +198,10 @@ app.post('/api/calculate', async (req, res) => {
       WORKER_URL + '/scrape',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-worker-token': (process.env.WORKER_TOKEN || '').trim()
+        },
         body: JSON.stringify({ url })
       },
       45000
@@ -231,7 +233,8 @@ app.post('/api/calculate', async (req, res) => {
       title: data.title || '',
       items: data.items,
       totalUsd: Number(totalUsd.toFixed(2)),
-      exchangeRate
+      exchangeRate,
+      needsReview: Boolean(data.needsReview)
     });
   } catch (err) {
     console.error('[api/calculate] error:', err.message);
