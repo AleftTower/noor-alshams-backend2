@@ -11,13 +11,18 @@ const DELIVERY_FEE_IQD = Number(process.env.DELIVERY_FEE_IQD || 5000);
 
 const DATA_DIR = path.join(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const memoryOrders = new Map();
+let memoryPricedCount = 100;
 
 function ensureStorageDir() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(ORDERS_FILE)) {
       fs.writeFileSync(ORDERS_FILE, '{}', 'utf8');
+    }
+    if (!fs.existsSync(STATS_FILE)) {
+      fs.writeFileSync(STATS_FILE, JSON.stringify({ pricedCount: memoryPricedCount }), 'utf8');
     }
     return true;
   } catch {
@@ -54,6 +59,30 @@ function getOrderRecord(id) {
   if (memoryOrders.has(id)) return memoryOrders.get(id);
   const all = loadAllOrders();
   return all[id] || null;
+}
+
+function getPricedCount() {
+  if (!canPersistToDisk) return memoryPricedCount;
+  try {
+    const raw = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8') || '{}');
+    const count = Number(raw.pricedCount);
+    return Number.isFinite(count) && count >= 0 ? count : memoryPricedCount;
+  } catch {
+    return memoryPricedCount;
+  }
+}
+
+function incrementPricedCount() {
+  const next = getPricedCount() + 1;
+  memoryPricedCount = next;
+  if (canPersistToDisk) {
+    try {
+      fs.writeFileSync(STATS_FILE, JSON.stringify({ pricedCount: next }), 'utf8');
+    } catch (err) {
+      console.error('[stats] disk write failed:', err.message);
+    }
+  }
+  return next;
 }
 
 function isProductOnlyUrl(url = '') {
@@ -138,6 +167,14 @@ app.use(express.static(__dirname));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
+});
+
+app.get('/api/stats', (_req, res) => {
+  res.json({ pricedCount: getPricedCount() });
+});
+
+app.post('/api/stats/increment', (_req, res) => {
+  res.json({ pricedCount: incrementPricedCount() });
 });
 
 app.post('/api/calculate', async (req, res) => {
