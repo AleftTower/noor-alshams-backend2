@@ -35,21 +35,7 @@
                 radial-gradient(circle at 50% 85%, rgba(126, 34, 206, 0.35), transparent 55%),
                 linear-gradient(160deg, #090614 0%, #160d2e 48%, #241347 100%);
             overflow-x: hidden;
-            padding-bottom: 118px;
-            transition: background 0.45s ease, color 0.35s ease;
-        }
-
-        body.cart-mode {
-            color: #0f172a;
-            background:
-                radial-gradient(circle at 12% 0%, rgba(15, 78, 168, 0.08), transparent 45%),
-                linear-gradient(180deg, #f4f6fa 0%, #eef2f7 100%);
-        }
-
-        body.cart-mode .aurora-orb,
-        body.cart-mode #snowCanvas {
-            opacity: 0;
-            pointer-events: none;
+            padding-bottom: 126px;
         }
 
         .aurora-orb {
@@ -58,7 +44,6 @@
             filter: blur(88px);
             pointer-events: none;
             z-index: 0;
-            transition: opacity 0.35s ease;
         }
 
         #snowCanvas {
@@ -68,7 +53,6 @@
             height: 100%;
             pointer-events: none;
             z-index: 30;
-            transition: opacity 0.35s ease;
         }
 
         .curved-lights-wrap {
@@ -107,15 +91,6 @@
             transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.3s ease, border-color 0.3s ease;
         }
 
-        body.cart-mode .liquid-card {
-            background: #ffffff;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            border: 1px solid #e2e8f0;
-            color: #0f172a;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-        }
-
         .liquid-btn {
             position: relative;
             background: linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(192, 132, 252, 0.14));
@@ -132,32 +107,14 @@
         }
         .liquid-btn:active { transform: scale(0.96); }
 
-        body.cart-mode .liquid-btn {
-            background: #f1f5f9;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            border: 1px solid #cbd5e1;
-            color: #0f172a;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-        }
-        body.cart-mode .liquid-btn:hover {
-            background: #e2e8f0;
-        }
-
         .liquid-primary {
-            background: linear-gradient(135deg, rgba(192, 132, 252, 0.82), rgba(129, 140, 248, 0.74), rgba(56, 189, 248, 0.6));
-            border: 1px solid rgba(255, 255, 255, 0.45);
-        }
-
-        body.cart-mode .liquid-primary {
-            background: linear-gradient(135deg, #0f4ea8, #1d63c8);
-            border: 1px solid #0f4ea8;
-            color: #ffffff;
-            box-shadow: 0 8px 20px rgba(15, 78, 168, 0.24);
+            background: linear-gradient(135deg, rgba(192, 132, 252, 0.85), rgba(129, 140, 248, 0.78), rgba(56, 189, 248, 0.65));
+            border: 1px solid rgba(255, 255, 255, 0.48);
+            box-shadow: 0 10px 26px rgba(139, 92, 246, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.55);
         }
 
         .liquid-input {
-            background: rgba(15, 9, 32, 0.55);
+            background: rgba(15, 9, 32, 0.58);
             border: 1px solid rgba(226, 212, 255, 0.24);
             color: #fff;
             transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
@@ -169,19 +126,6 @@
             box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25);
         }
 
-        body.cart-mode .liquid-input {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            color: #0f172a;
-        }
-        body.cart-mode .liquid-input::placeholder { color: #94a3b8; }
-        body.cart-mode .liquid-input:focus {
-            background: #ffffff;
-            border-color: #0f4ea8;
-            box-shadow: 0 0 0 3px rgba(15, 78, 168, 0.14);
-        }
-
-        /* Quantity bump up/down animation */
         .qty-value {
             display: inline-block;
             min-width: 1.5rem;
@@ -190,12 +134,12 @@
         }
         @keyframes qtyBumpUp {
             0% { transform: translateY(0) scale(1); }
-            45% { transform: translateY(-7px) scale(1.22); color: #2563eb; }
+            45% { transform: translateY(-7px) scale(1.24); color: #67e8f9; }
             100% { transform: translateY(0) scale(1); }
         }
         @keyframes qtyBumpDown {
             0% { transform: translateY(0) scale(1); }
-            45% { transform: translateY(7px) scale(0.86); color: #e11d48; }
+            45% { transform: translateY(7px) scale(0.86); color: #fda4af; }
             100% { transform: translateY(0) scale(1); }
         }
         .qty-bump-up { animation: qtyBumpUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -207,6 +151,15 @@
         }
         .smooth-reveal {
             animation: smoothReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes snowmanWobble {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            50% { transform: translateY(-5px) rotate(2.5deg); }
+        }
+        .snowman-mascot {
+            animation: snowmanWobble 3.4s ease-in-out infinite;
+            filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.5));
         }
 
         .santa-hat {
@@ -241,6 +194,30 @@
     <div class="aurora-orb w-72 h-72 bg-rose-500/15 bottom-16 right-1/4"></div>
 
     <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+    <!-- Reusable Cartoon Snowman with Santa Hat SVG -->
+    <template id="snowmanSvgTpl">
+        <svg viewBox="0 0 110 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <ellipse cx="55" cy="111" rx="28" ry="6" fill="rgba(15, 23, 42, 0.35)"/>
+            <circle cx="55" cy="84" r="24" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+            <circle cx="55" cy="77" r="3" fill="#334155"/>
+            <circle cx="55" cy="88" r="3" fill="#334155"/>
+            <path d="M31 76 Q 16 68, 12 58" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M79 76 Q 94 68, 98 58" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M36 62 Q 55 71, 74 62" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/>
+            <rect x="65" y="64" width="6" height="15" rx="3" fill="#fb7185"/>
+            <circle cx="55" cy="49" r="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+            <circle cx="48" cy="46" r="2.6" fill="#0f172a"/>
+            <circle cx="62" cy="46" r="2.6" fill="#0f172a"/>
+            <circle cx="43" cy="52" r="3.5" fill="#fda4af" opacity="0.7"/>
+            <circle cx="67" cy="52" r="3.5" fill="#fda4af" opacity="0.7"/>
+            <path d="M55 49 L70 53 L55 56 Z" fill="#f97316"/>
+            <path d="M49 59 Q 55 63, 61 59" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+            <path d="M36 39 C 38 16, 62 7, 86 18 L 78 39 Z" fill="#e11d48"/>
+            <rect x="33" y="34" width="44" height="10" rx="5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+            <circle cx="88" cy="19" r="6.5" fill="#ffffff"/>
+        </svg>
+    </template>
 
     <div class="relative z-10">
         <!-- Main Header (Home View) -->
@@ -291,26 +268,29 @@
             </div>
         </header>
 
-        <!-- Compact White Header (Cart View Only: clickable store name -> Instagram) -->
-        <header id="cartTopBar" class="hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-            <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-                <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer"
-                    class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-900 font-extrabold text-sm transition">
-                    <i class="fa-brands fa-instagram text-pink-600 text-base"></i>
-                    <span>Noor Al-Shams Store</span>
-                    <span class="text-xs font-bold text-blue-700" dir="ltr">@noor.store102</span>
-                </a>
-                <span id="cartTopCount" class="text-xs font-bold text-slate-500">0 قطعة</span>
+        <!-- Compact Glass Header (Cart View Only: Back button + Clickable store name -> Instagram) -->
+        <header id="cartTopBar" class="hidden sticky top-0 z-40 liquid-card border-x-0 border-t-0">
+            <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 min-w-0">
+                    <button type="button" onclick="resetCart()" class="liquid-btn px-3.5 py-2 rounded-2xl text-xs font-extrabold text-white flex items-center gap-1.5 shrink-0">
+                        <i class="fa-solid fa-arrow-right"></i>
+                        <span>رجوع</span>
+                    </button>
+                    <a href="https://instagram.com/noor.store102" target="_blank" rel="noopener noreferrer"
+                        class="liquid-btn px-3 py-2 rounded-2xl text-xs font-extrabold text-white inline-flex items-center gap-2 truncate">
+                        <i class="fa-brands fa-instagram text-pink-300 text-sm"></i>
+                        <span class="truncate">Noor Al-Shams Store</span>
+                    </a>
+                </div>
+                <span id="cartTopCount" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-purple-100 shrink-0">0 قطعة</span>
             </div>
         </header>
 
         <main class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-6">
-            <!-- HOME VIEW: Link Input + Hero + Trivia + Trust + FAQ -->
+            <!-- HOME VIEW -->
             <div id="homeView" class="space-y-6 smooth-reveal">
                 <section class="relative liquid-card rounded-[28px] p-5 sm:p-7 space-y-5">
-                    <div class="hidden sm:flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500/35 to-amber-400/20 border border-rose-200/35 shadow-lg absolute -top-5 left-6 text-3xl select-none" aria-hidden="true">
-                        🎅
-                    </div>
+                    <div class="snowman-mascot w-20 h-24 absolute -top-7 left-3 sm:left-6 select-none pointer-events-none" data-snowman-slot aria-hidden="true"></div>
 
                     <div class="text-center space-y-2 pt-1">
                         <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
@@ -343,7 +323,6 @@
                         <div id="calcFeedback" class="hidden text-xs rounded-2xl px-3.5 py-2.5 border"></div>
                     </div>
 
-                    <!-- Manual Fallback Box -->
                     <div id="manualFallbackBox" class="hidden rounded-2xl p-4 bg-amber-500/10 border border-amber-300/30 space-y-3">
                         <p class="text-xs font-bold text-amber-100">
                             تعذرت القراءة التلقائية لهذا الرابط — أدخلي سعر السلة بالدولار وعدد القطع للحساب على (1,450) + توصيل (5,000):
@@ -499,20 +478,22 @@
                 </footer>
             </div>
 
-            <!-- CART VIEW: Clean White Screen (No Link Box, No FAQ) -->
+            <!-- CART VIEW: Matching Purple Liquid Glass + Christmas Snowman -->
             <section id="cartItemsSection" class="hidden space-y-5 smooth-reveal">
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 bg-[#0f4ea8] text-white shadow-md">
-                    <span class="text-xs sm:text-sm font-bold">محسوب على سعر صرف</span>
-                    <span class="text-xs sm:text-sm font-extrabold">1,450 دينار لكل 1 دولار</span>
-                </div>
-
-                <div class="flex items-center justify-between px-1">
-                    <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                        محتويات السلة
-                        <span id="cartSectionCount" class="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-700">0</span>
-                    </h2>
-                    <button type="button" onclick="saveCurrentCartToStorage()" class="liquid-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                        <i class="fa-solid fa-bookmark text-amber-500"></i>
+                <div class="relative liquid-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-emerald-300/25">
+                    <div class="snowman-mascot w-16 h-20 absolute -top-7 left-3 select-none pointer-events-none" data-snowman-slot aria-hidden="true"></div>
+                    <div class="flex items-center gap-2.5 pr-12 sm:pr-14">
+                        <i class="fa-solid fa-tree text-emerald-300 text-lg"></i>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                                محتويات السلة
+                                <span id="cartSectionCount" class="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-xs font-extrabold text-emerald-100">0</span>
+                            </h2>
+                            <p class="text-[11px] text-purple-200/80">محسوب على سعر صرف 1,450 د.ع لكل 1$</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="saveCurrentCartToStorage()" class="liquid-btn px-3.5 py-2 rounded-2xl text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-bookmark"></i>
                         حفظ السلة
                     </button>
                 </div>
@@ -521,75 +502,75 @@
 
                 <!-- Delivery Form -->
                 <div id="deliverySection" class="liquid-card rounded-3xl p-4 sm:p-6 space-y-4">
-                    <div class="flex items-center gap-2.5 border-b border-slate-200 pb-3">
-                        <div class="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
+                    <div class="flex items-center gap-2.5 border-b border-purple-200/15 pb-3">
+                        <div class="w-10 h-10 rounded-2xl liquid-btn flex items-center justify-center text-purple-200">
                             <i class="fa-solid fa-box-open"></i>
                         </div>
                         <div>
-                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">معلومات التوصيل وتثبيت الطلب</h3>
-                            <p class="text-xs text-slate-500">أرسلي تفاصيلج مباشرة إلى واتساب Noor Al-Shams Store</p>
+                            <h3 class="text-base sm:text-lg font-extrabold text-white">معلومات التوصيل وتثبيت الطلب</h3>
+                            <p class="text-xs text-purple-200/75">أرسلي تفاصيلج مباشرة إلى واتساب Noor Al-Shams Store</p>
                         </div>
                     </div>
 
                     <form id="deliveryForm" onsubmit="sendWhatsAppOrder(event)" class="space-y-3.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">الاسم الكامل *</label>
                                 <input id="fullName" type="text" required placeholder="مثال: علي قسيمه" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">يوزر انستغرام (اختياري)</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">يوزر انستغرام (اختياري)</label>
                                 <input id="instaUser" type="text" dir="ltr" placeholder="@username" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف *</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">رقم الهاتف *</label>
                                 <input id="phoneMain" type="tel" required dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم هاتف احتياطي (اختياري)</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">رقم هاتف احتياطي (اختياري)</label>
                                 <input id="phoneBackup" type="tel" dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة *</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">المحافظة *</label>
                                 <select id="governorate" required class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
-                                    <option value="najaf" selected>النجف</option>
-                                    <option value="baghdad">بغداد</option>
-                                    <option value="karbala">كربلاء</option>
-                                    <option value="babil">بابل</option>
-                                    <option value="basra">البصرة</option>
-                                    <option value="diwaniyah">الديوانية</option>
-                                    <option value="muthanna">المثنى</option>
-                                    <option value="dhi-qar">ذي قار</option>
-                                    <option value="maysan">ميسان</option>
-                                    <option value="wasit">واسط</option>
-                                    <option value="anbar">الأنبار</option>
-                                    <option value="diyala">ديالى</option>
-                                    <option value="saladin">صلاح الدين</option>
-                                    <option value="nineveh">نينوى</option>
-                                    <option value="kirkuk">كركوك</option>
-                                    <option value="erbil">أربيل</option>
-                                    <option value="sulaymaniyah">السليمانية</option>
-                                    <option value="duhok">دهوك</option>
+                                    <option value="najaf" selected class="bg-slate-900">النجف</option>
+                                    <option value="baghdad" class="bg-slate-900">بغداد</option>
+                                    <option value="karbala" class="bg-slate-900">كربلاء</option>
+                                    <option value="babil" class="bg-slate-900">بابل</option>
+                                    <option value="basra" class="bg-slate-900">البصرة</option>
+                                    <option value="diwaniyah" class="bg-slate-900">الديوانية</option>
+                                    <option value="muthanna" class="bg-slate-900">المثنى</option>
+                                    <option value="dhi-qar" class="bg-slate-900">ذي قار</option>
+                                    <option value="maysan" class="bg-slate-900">ميسان</option>
+                                    <option value="wasit" class="bg-slate-900">واسط</option>
+                                    <option value="anbar" class="bg-slate-900">الأنبار</option>
+                                    <option value="diyala" class="bg-slate-900">ديالى</option>
+                                    <option value="saladin" class="bg-slate-900">صلاح الدين</option>
+                                    <option value="nineveh" class="bg-slate-900">نينوى</option>
+                                    <option value="kirkuk" class="bg-slate-900">كركوك</option>
+                                    <option value="erbil" class="bg-slate-900">أربيل</option>
+                                    <option value="sulaymaniyah" class="bg-slate-900">السليمانية</option>
+                                    <option value="duhok" class="bg-slate-900">دهوك</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">المنطقة *</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">المنطقة *</label>
                                 <input id="area" type="text" required placeholder="مثال: حي الأمير" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">أقرب نقطة دالة (اختياري)</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">أقرب نقطة دالة (اختياري)</label>
                                 <input id="landmark" type="text" placeholder="قرب مدرسة / جامع / ساحة" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة إضافية (اختياري)</label>
+                                <label class="block text-xs font-bold text-purple-100 mb-1">ملاحظة إضافية (اختياري)</label>
                                 <input id="notes" type="text" placeholder="قياس، لون، أو توقيت مناسب" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm">
                             </div>
                         </div>
 
-                        <button type="submit" class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base flex items-center justify-center gap-2.5 shadow-lg transition active:scale-[0.98]">
+                        <button type="submit" class="liquid-btn w-full py-4 rounded-2xl bg-gradient-to-l from-emerald-500/80 to-teal-500/75 text-white font-extrabold text-base flex items-center justify-center gap-2.5">
                             <i class="fa-brands fa-whatsapp text-2xl"></i>
                             تثبيت الطلب عبر واتساب
                         </button>
@@ -599,29 +580,28 @@
         </main>
     </div>
 
-    <!-- Bottom Sticky Bar (Shown in Cart View with clear price + Next + New Cart on left) -->
+    <!-- Bottom Sticky Bar (Glass Christmas Theme + Next + New Cart on left) -->
     <div id="stickyBottomBar" class="hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-3 pointer-events-none">
-        <div class="max-w-3xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto space-y-2.5">
+        <div class="max-w-3xl mx-auto liquid-card rounded-2xl px-4 py-3 border-white/25 pointer-events-auto space-y-2.5">
             <div class="flex items-end justify-between gap-3">
                 <div>
                     <div class="flex items-baseline gap-1.5">
-                        <span id="grandTotalIqd" class="text-2xl font-extrabold text-slate-900">0</span>
-                        <span class="text-xs font-bold text-slate-600">د.ع</span>
+                        <span id="grandTotalIqd" class="text-2xl font-extrabold text-white">0</span>
+                        <span class="text-xs font-bold text-purple-200">د.ع</span>
                     </div>
-                    <p id="subtotalUsd" class="text-xs font-bold text-slate-500">بالدولار $0.00</p>
+                    <p id="subtotalUsd" class="text-xs font-bold text-sky-300">بالدولار $0.00</p>
                 </div>
-                <div class="text-left text-xs text-slate-500">
-                    <p class="font-bold text-slate-700"><span id="itemCountText">0</span> قطعة • شامل توصيل 5,000 د.ع</p>
-                    <p class="text-emerald-600 font-bold">شحن مجاني • 15 إلى 25 يوم</p>
+                <div class="text-left text-xs text-purple-200/85">
+                    <p class="font-bold text-white"><span id="itemCountText">0</span> قطعة • شامل توصيل 5,000 د.ع</p>
+                    <p class="text-emerald-300 font-bold">شحن مجاني • 15 إلى 25 يوم</p>
                 </div>
             </div>
 
-            <!-- In RTL: first child is right, second child is left -->
             <div class="flex items-center gap-2.5">
-                <button type="button" onclick="scrollToDelivery()" class="liquid-primary flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-white transition active:scale-[0.98]">
+                <button type="button" onclick="scrollToDelivery()" class="liquid-primary liquid-btn flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-white">
                     التالي: معلومات التوصيل
                 </button>
-                <button type="button" onclick="resetCart()" class="liquid-btn py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap">
+                <button type="button" onclick="resetCart()" class="liquid-btn py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-white whitespace-nowrap">
                     سلة جديدة
                 </button>
             </div>
@@ -666,11 +646,11 @@
     <div id="savedCartsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
         <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 max-h-[82vh] flex flex-col smooth-reveal">
             <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
-                <h3 class="font-extrabold flex items-center gap-2">
+                <h3 class="font-extrabold text-white flex items-center gap-2">
                     <i class="fa-solid fa-bookmark text-amber-300"></i>
                     السلات المحفوظة
                 </h3>
-                <button type="button" onclick="closeModal('savedCartsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center">
+                <button type="button" onclick="closeModal('savedCartsModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
@@ -682,22 +662,22 @@
     <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-md p-4">
         <div class="liquid-card rounded-3xl max-w-md w-full p-5 space-y-4 smooth-reveal">
             <div class="flex items-center justify-between border-b border-purple-200/15 pb-3">
-                <h3 class="font-extrabold">تثبيت Noor Al-Shams Store كتطبيق</h3>
-                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center">
+                <h3 class="font-extrabold text-white">تثبيت Noor Al-Shams Store كتطبيق</h3>
+                <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-8 h-8 rounded-full flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
-            <div class="space-y-3 text-xs sm:text-sm opacity-90">
+            <div class="space-y-3 text-xs sm:text-sm text-purple-100/90">
                 <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
-                    <p class="font-extrabold mb-1">آيفون (Safari):</p>
+                    <p class="font-extrabold text-white mb-1">آيفون (Safari):</p>
                     <p>اضغطي <strong>Share</strong> ثم <strong>Add to Home Screen</strong>.</p>
                 </div>
                 <div class="rounded-2xl bg-purple-950/45 border border-purple-200/15 p-3.5">
-                    <p class="font-extrabold mb-1">أندرويد (Chrome):</p>
+                    <p class="font-extrabold text-white mb-1">أندرويد (Chrome):</p>
                     <p>افتحي القائمة <strong>⋮</strong> ثم <strong>Add to Home screen</strong>.</p>
                 </div>
             </div>
-            <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-full py-2.5 rounded-2xl text-sm font-bold">تم</button>
+            <button type="button" onclick="closeModal('installModal')" class="liquid-btn w-full py-2.5 rounded-2xl text-sm font-bold text-white">تم</button>
         </div>
     </div>
 
@@ -717,6 +697,15 @@
             totalUsd: 0,
             exchangeRate: DEFAULT_RATE
         };
+
+        // Mount cartoon snowman SVG in all slots
+        (function mountSnowmen() {
+            const tpl = document.getElementById('snowmanSvgTpl');
+            if (!tpl) return;
+            document.querySelectorAll('[data-snowman-slot]').forEach((slot) => {
+                slot.innerHTML = tpl.innerHTML;
+            });
+        })();
 
         const avatarEl = document.getElementById('storeAvatar');
         const fallbackSvg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e11d48"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g)"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="44" font-family="sans-serif" fill="#fff">☀️</text></svg>`);
@@ -862,7 +851,6 @@
         function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 
         function setCartViewMode(active) {
-            document.body.classList.toggle('cart-mode', active);
             document.getElementById('mainHeader').classList.toggle('hidden', active);
             document.getElementById('homeView').classList.toggle('hidden', active);
             document.getElementById('cartTopBar').classList.toggle('hidden', !active);
@@ -917,21 +905,21 @@
             container.innerHTML = currentCart.items.map((item, idx) => {
                 const unitUsd = Number(item.priceUsd) || 0;
                 const iqd = Math.round(unitUsd * (currentCart.exchangeRate || DEFAULT_RATE));
-                const variantText = item.variant ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">${item.variant}</p>` : '';
+                const variantText = item.variant ? `<p class="text-[11px] text-purple-200/75 mt-0.5 truncate">${item.variant}</p>` : '';
                 return `
                 <div class="liquid-card rounded-2xl p-3.5 flex items-center gap-3.5 smooth-reveal" style="animation-delay:${Math.min(idx * 40, 280)}ms">
                     ${item.image
-                        ? `<img src="${item.image}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200">`
-                        : `<div class="w-16 h-16 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0"><i class="fa-solid fa-gift text-blue-600"></i></div>`}
+                        ? `<img src="${item.image}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-purple-950 ring-1 ring-white/15">`
+                        : `<div class="w-16 h-16 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0"><i class="fa-solid fa-gift text-rose-300"></i></div>`}
                     <div class="min-w-0 flex-1">
-                        <p class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">${item.name || 'منتج من شي إن'}</p>
+                        <p class="text-xs sm:text-sm font-bold text-white line-clamp-2">${item.name || 'منتج من شي إن'}</p>
                         ${variantText}
-                        <p class="text-sm text-blue-700 font-extrabold mt-1">${formatNum(iqd)} د.ع <span class="text-[11px] text-slate-500 font-semibold">($${unitUsd.toFixed(2)})</span></p>
+                        <p class="text-sm text-emerald-300 font-extrabold mt-1">${formatNum(iqd)} د.ع <span class="text-[11px] text-purple-200/75 font-semibold">($${unitUsd.toFixed(2)})</span></p>
                     </div>
-                    <div class="flex items-center gap-1.5 bg-slate-100 rounded-2xl px-2 py-1.5 border border-slate-200 shrink-0">
-                        <button type="button" onclick="changeItemQty(${idx}, 1)" class="w-7 h-7 rounded-xl bg-white hover:bg-blue-50 text-blue-700 font-extrabold flex items-center justify-center border border-slate-200 transition active:scale-90">+</button>
-                        <span id="qty-val-${idx}" class="qty-value text-sm font-extrabold text-slate-900">${item.quantity || 1}</span>
-                        <button type="button" onclick="changeItemQty(${idx}, -1)" class="w-7 h-7 rounded-xl bg-white hover:bg-rose-50 text-slate-700 font-extrabold flex items-center justify-center border border-slate-200 transition active:scale-90">-</button>
+                    <div class="flex items-center gap-1.5 bg-white/10 rounded-2xl px-2 py-1.5 border border-white/15 shrink-0">
+                        <button type="button" onclick="changeItemQty(${idx}, 1)" class="w-7 h-7 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold flex items-center justify-center transition active:scale-90">+</button>
+                        <span id="qty-val-${idx}" class="qty-value text-sm font-extrabold text-white">${item.quantity || 1}</span>
+                        <button type="button" onclick="changeItemQty(${idx}, -1)" class="w-7 h-7 rounded-xl bg-white/15 hover:bg-rose-500/30 text-white font-extrabold flex items-center justify-center transition active:scale-90">-</button>
                     </div>
                 </div>`;
             }).join('');
