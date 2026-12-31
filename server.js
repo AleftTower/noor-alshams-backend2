@@ -1,3 +1,5 @@
+'use strict';
+
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -5,6 +7,7 @@ const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const STORE_NAME = (process.env.STORE_NAME || 'noor-al-shams').trim();
 const WORKER_URL = (process.env.WORKER_URL || 'https://workerfortnite3.up.railway.app').replace(/\/+$/, '');
 const DEFAULT_RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const DELIVERY_FEE_IQD = Number(process.env.DELIVERY_FEE_IQD || 5000);
@@ -98,10 +101,10 @@ function isProductOnlyUrl(url = '') {
 function extractGroupId(url = '') {
   try {
     const parsed = new URL(url);
-    const direct = parsed.searchParams.get('group_id');
+    const direct = parsed.searchParams.get('group_id') || parsed.searchParams.get('groupId');
     if (direct) return direct;
   } catch {}
-  const match = String(url || '').match(/[?&]group_id=([^&#]+)/i);
+  const match = String(url || '').match(/[?&]group_?id=([^&#]+)/i);
   return match ? decodeURIComponent(match[1]) : '';
 }
 
@@ -110,10 +113,10 @@ function buildKwCartUrl(groupId = '') {
   return `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&local_country=KW&cart_share=1`;
 }
 
-function roundToStep(value, step = 1) {
+function roundUpToStep(value, step = 1) {
   const n = Number(value) || 0;
-  if (!step || step <= 1) return Math.round(n);
-  return Math.round(n / step) * step;
+  if (!step || step <= 1) return Math.ceil(n);
+  return Math.ceil(n / step) * step;
 }
 
 function sanitizeOrderId(raw = '') {
@@ -189,7 +192,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, workerConfigured: Boolean(WORKER_URL) });
+  res.json({ ok: true, store: STORE_NAME, workerConfigured: Boolean(WORKER_URL) });
 });
 
 app.get('/api/stats', (_req, res) => {
@@ -261,28 +264,33 @@ app.post('/api/calculate', async (req, res) => {
       const qty = Math.max(1, Number(item.quantity) || 1);
       const usd = Number(item.priceUsd ?? item.usd ?? 0) || 0;
       const origUsd = Number(item.origPriceUsd ?? item.compareAtUsd ?? 0) || 0;
-      const iqd = Number(item.iqd ?? roundToStep(usd * exchangeRate, roundTo));
+      const iqd = Number(item.iqd ?? roundUpToStep(usd * exchangeRate, roundTo));
       const iqdBefore =
         item.iqdBefore != null
           ? Number(item.iqdBefore)
-          : (origUsd > usd ? roundToStep(origUsd * exchangeRate, roundTo) : null);
+          : (origUsd > usd ? roundUpToStep(origUsd * exchangeRate, roundTo) : null);
       const discount =
         item.discount != null
           ? Number(item.discount)
           : (origUsd > usd ? Math.round(((origUsd - usd) / origUsd) * 100) : 0);
 
       return {
-        ...item,
-        quantity: qty,
-        priceUsd: usd,
-        usd,
-        localPrice: item.localPrice || (usd > 0 ? `$${usd}` : ''),
+        id: item.id || null,
+        sku: item.sku || null,
+        name: item.name || 'منتج من شي إن',
         attr: item.attr || item.variant || '',
         variant: item.variant || item.attr || '',
+        image: item.image || null,
+        url: item.url || (item.id ? `https://m.shein.com/ar/item-p-${item.id}.html` : ''),
+        localPrice: item.localPrice || (usd > 0 ? `$${usd}` : ''),
+        usd,
+        priceUsd: usd,
         iqd,
         iqdBefore,
         discount,
-        available: item.available !== false
+        available: item.available !== false,
+        lowStock: item.lowStock ?? null,
+        quantity: qty
       };
     });
 
@@ -292,15 +300,16 @@ app.post('/api/calculate', async (req, res) => {
         items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
       ).toFixed(2)
     );
-    const totalIqd = roundToStep(totalUsd * exchangeRate, totalRoundTo);
+    const totalIqd = roundUpToStep(totalUsd * exchangeRate, totalRoundTo);
     const groupId = String(data.groupId || extractGroupId(data.resolvedUrl || '') || reqGroupId || '');
     const cartUrl = String(data.cartUrl || buildKwCartUrl(groupId) || reqCartUrl || '');
+    const summaryToken = String(data.summaryToken || crypto.randomBytes(16).toString('base64url'));
 
     return res.json({
       success: true,
-      store: 'lusail',
+      store: STORE_NAME,
       quoteId: sanitizeOrderId(data.quoteId || ''),
-      createdAt: new Date().toISOString(),
+      createdAt: data.createdAt || new Date().toISOString(),
       groupId,
       cartUrl,
       sharedLink: url,
@@ -313,7 +322,7 @@ app.post('/api/calculate', async (req, res) => {
       exchangeRate,
       roundTo,
       totalRoundTo,
-      summaryToken: crypto.randomBytes(16).toString('base64url')
+      summaryToken
     });
   } catch (err) {
     console.error('[api/calculate] error:', err.message);
@@ -343,15 +352,15 @@ app.post('/api/orders', (req, res) => {
     ).toFixed(2)
   );
   const totalIqd = Number(
-    payload.totalIqd ?? (totalQty > 0 ? roundToStep(totalUsd * exchangeRate, totalRoundTo) + DELIVERY_FEE_IQD : 0)
+    payload.totalIqd ?? (totalQty > 0 ? roundUpToStep(totalUsd * exchangeRate, totalRoundTo) + DELIVERY_FEE_IQD : 0)
   );
 
   const cartLink = String(payload.cartLink || payload.cartUrl || payload.sharedLink || '');
   const groupId = String(payload.groupId || extractGroupId(cartLink) || '');
-  const summaryToken = crypto.randomBytes(16).toString('base64url');
+  const summaryToken = String(payload.summaryToken || crypto.randomBytes(16).toString('base64url'));
 
   const record = {
-    store: 'lusail',
+    store: STORE_NAME,
     quoteId: id,
     code: id,
     createdAt: new Date().toISOString(),
@@ -413,7 +422,7 @@ app.get('/s/:id', (req, res) => {
     .map((item, idx) => {
       const qty = Number(item.quantity) || 1;
       const unitUsd = Number(item.priceUsd ?? item.usd) || 0;
-      const unitIqd = Number(item.iqd ?? roundToStep(unitUsd * (order.exchangeRate || DEFAULT_RATE), order.roundTo || ROUND_ITEM_TO));
+      const unitIqd = Number(item.iqd ?? roundUpToStep(unitUsd * (order.exchangeRate || DEFAULT_RATE), order.roundTo || ROUND_ITEM_TO));
       const lineIqd = unitIqd * qty;
       const repeated = qty > 1;
       const img = item.image
