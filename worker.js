@@ -478,6 +478,7 @@ app.post('/scrape', async (req, res) => {
     const fallbackJsonCandidates = [];
     const apiUrls = [];
     const redirectHints = [];
+    let loggedHits = 0;
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -503,6 +504,12 @@ app.post('/scrape', async (req, res) => {
 
       try {
         const json = await response.json();
+        const str = JSON.stringify(json);
+        if (loggedHits < 6 && /569933925|428611088|52612368|581413206/.test(str)) {
+          loggedHits += 1;
+          console.log('[worker] hit api:', reqUrl.slice(0, 140));
+        }
+
         if (isCartApi) {
           collectCartItemsFromJson(json, cartJsonCandidates, 0, 'cart_share', true);
         } else if (/share|cart/i.test(reqUrl)) {
