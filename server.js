@@ -1,562 +1,229 @@
-'use strict';
-
 const express = require('express');
+const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-
-let localWorker = null;
-try {
-  localWorker = require('./worker');
-} catch {
-  localWorker = null;
-}
+const { scrapeSheinCart } = require('./worker');
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-const WORKER_URL = String(
-  process.env.WORKER_URL || 'https://workerfortnite3.up.railway.app'
-).replace(/\/+$/, '');
-const DEFAULT_RATE = Number(process.env.EXCHANGE_RATE || 1450);
-const DELIVERY_FEE_IQD = Number(process.env.DELIVERY_FEE_IQD || 5000);
-const ROUND_TO = 50;
-const TOTAL_ROUND_TO = 1000;
+const PORT = process.env.PORT || 3000;
+const STORE_NAME = 'noor-alshams';
+const DELIVERY_FEE_IQD = 5000;
+const DEFAULT_RATE = 1450;
 
 const DATA_DIR = path.join(__dirname, 'data');
-const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
-const memoryOrders = new Map();
-let memoryPricedCount = 1;
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 
-const roundUpTo = (value, step) => Math.ceil(value / step) * step;
-
-function ensureStorageDir() {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    if (!fs.existsSync(ORDERS_FILE)) {
-      fs.writeFileSync(ORDERS_FILE, '{}', 'utf8');
-    }
-    if (!fs.existsSync(STATS_FILE)) {
-      fs.writeFileSync(STATS_FILE, JSON.stringify({ pricedCount: memoryPricedCount }), 'utf8');
-    }
-    return true;
-  } catch {
-    return false;
-  }
+fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(STATS_FILE)) {
+    fs.writeFileSync(STATS_FILE, JSON.stringify({ pricedCount: 0 }, null, 2));
+}
+if (!fs.existsSync(ORDERS_FILE)) {
+    fs.writeFileSync(ORDERS_FILE, JSON.stringify({}, null, 2));
 }
 
-const canPersistToDisk = ensureStorageDir();
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
 
-function loadAllOrders() {
-  if (!canPersistToDisk) return Object.fromEntries(memoryOrders.entries());
-  try {
-    const raw = fs.readFileSync(ORDERS_FILE, 'utf8');
-    const parsed = JSON.parse(raw || '{}');
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return Object.fromEntries(memoryOrders.entries());
-  }
-}
+const publicDir = fs.existsSync(path.join(__dirname, 'public'))
+    ? path.join(__dirname, 'public')
+    : __dirname;
+app.use(express.static(publicDir));
 
-function saveOrderRecord(id, record) {
-  memoryOrders.set(id, record);
-  if (!canPersistToDisk) return;
-  try {
-    const all = loadAllOrders();
-    all[id] = record;
-    fs.writeFileSync(ORDERS_FILE, JSON.stringify(all, null, 2), 'utf8');
-  } catch (err) {
-    console.error('[orders] disk write failed:', err.message);
-  }
-}
-
-function getOrderRecord(id) {
-  if (memoryOrders.has(id)) return memoryOrders.get(id);
-  const all = loadAllOrders();
-  return all[id] || null;
-}
-
-function getPricedCount() {
-  if (!canPersistToDisk) return memoryPricedCount;
-  try {
-    const raw = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8') || '{}');
-    const count = Number(raw.pricedCount);
-    return Number.isFinite(count) && count >= 0 ? count : memoryPricedCount;
-  } catch {
-    return memoryPricedCount;
-  }
-}
-
-function incrementPricedCount() {
-  const next = getPricedCount() + 1;
-  memoryPricedCount = next;
-  if (canPersistToDisk) {
+function readJson(file, fallback) {
     try {
-      fs.writeFileSync(STATS_FILE, JSON.stringify({ pricedCount: next }), 'utf8');
-    } catch (err) {
-      console.error('[stats] disk write failed:', err.message);
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (_) {
+        return fallback;
     }
-  }
-  return next;
 }
 
-function isProductOnlyUrl(url = '') {
-  return (
-    /-p-\d+/i.test(url) ||
-    /\/goods-p-/i.test(url) ||
-    (/\.html(\?|$)/i.test(url) && !/cart\/share/i.test(url))
-  );
+function writeJson(file, data) {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2));
 }
 
-function sanitizeOrderId(raw = '') {
-  const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  if (cleaned) return cleaned;
-  return 'Q-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+function roundToStep(value, step = 1) {
+    const n = Number(value) || 0;
+    if (!step || step <= 1) return Math.round(n);
+    return Math.round(n / step) * step;
 }
 
-function escapeHtml(value = '') {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+function buildQuoteId() {
+    const token = crypto.randomBytes(4).toString('hex').toUpperCase();
+    return `Q-${token}`;
 }
-
-function getBaseUrl(req) {
-  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
-    .split(',')[0]
-    .trim();
-  const host = req.get('host');
-  return proto + '://' + host;
-}
-
-function resolveIconFile() {
-  const candidates = [
-    path.join(__dirname, 'favicon.png'),
-    path.join(__dirname, 'public', 'favicon.png'),
-    path.join(__dirname, 'avatar.png'),
-    path.join(__dirname, 'public', 'avatar.png')
-  ];
-  for (const file of candidates) {
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
-}
-
-async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
-  if (typeof fetch === 'function') {
-    return fetch(url, {
-      ...options,
-      signal: AbortSignal.timeout(timeoutMs)
-    });
-  }
-  const nodeFetch = require('node-fetch');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await nodeFetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function normalizeWorkerItems(rawItems = []) {
-  return rawItems.map((item) => {
-    const qty = Math.max(1, Number(item.quantity ?? item.qty ?? 1) || 1);
-    const priceUsd = Number(item.priceUsd ?? item.usd ?? 0) || 0;
-    const iqd = Number(item.iqd) || roundUpTo(priceUsd * DEFAULT_RATE, ROUND_TO);
-    return {
-      id: item.id || null,
-      sku: item.sku || null,
-      name: item.name || 'منتج من شي إن',
-      variant: item.variant || item.attr || '',
-      image: item.image || null,
-      url: item.url || null,
-      priceUsd,
-      quantity: qty,
-      iqd,
-      discount: Number(item.discount || 0),
-      available: item.available !== false
-    };
-  });
-}
-
-async function runCartScrape(url) {
-  if (localWorker && typeof localWorker.scrapeSheinCart === 'function') {
-    const data = await localWorker.scrapeSheinCart(url);
-    const items = normalizeWorkerItems(data.items || []);
-    const totalUsd = Number(
-      data.totalUsd ??
-        items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
-    );
-    const totalIqd =
-      Number(data.totalIqd) || roundUpTo(totalUsd * DEFAULT_RATE, TOTAL_ROUND_TO);
-
-    return {
-      source: 'local-worker',
-      title: data.title || '',
-      groupId: data.groupId || null,
-      cartUrl: data.cartUrl || url,
-      sharedLink: data.sharedLink || url,
-      items,
-      totalUsd: Number(totalUsd.toFixed(2)),
-      totalIqd,
-      exchangeRate: Number(data.rate || DEFAULT_RATE),
-      roundTo: ROUND_TO,
-      totalRoundTo: TOTAL_ROUND_TO
-    };
-  }
-
-  const response = await fetchWithTimeout(
-    WORKER_URL + '/scrape',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
-    },
-    45000
-  );
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !Array.isArray(data.items) || !data.items.length) {
-    const err = new Error(data.error || 'WORKER_EMPTY');
-    err.resolvedUrl = String(data.resolvedUrl || '');
-    err.captchaDetected = Boolean(data.captchaDetected);
-    throw err;
-  }
-
-  const items = normalizeWorkerItems(data.items);
-  const exchangeRate = Number(data.exchangeRate || DEFAULT_RATE);
-  const totalUsd = Number(
-    data.totalUsd ??
-      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
-  );
-  const totalIqd = roundUpTo(totalUsd * exchangeRate, TOTAL_ROUND_TO);
-
-  return {
-    source: 'remote-worker',
-    title: data.title || '',
-    groupId: data.groupId || null,
-    cartUrl: data.resolvedUrl || url,
-    sharedLink: url,
-    items,
-    totalUsd: Number(totalUsd.toFixed(2)),
-    totalIqd,
-    exchangeRate,
-    roundTo: ROUND_TO,
-    totalRoundTo: TOTAL_ROUND_TO
-  };
-}
-
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
-  next();
-});
-
-app.use(express.json({ limit: '2mb' }));
-
-app.get('/favicon.png', (_req, res) => {
-  const iconPath = resolveIconFile();
-  if (iconPath) return res.sendFile(iconPath);
-  return res.status(204).end();
-});
-
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.static(__dirname));
-
-app.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    localWorkerLoaded: Boolean(localWorker && typeof localWorker.scrapeSheinCart === 'function'),
-    workerConfigured: Boolean(WORKER_URL)
-  });
-});
 
 app.get('/api/stats', (_req, res) => {
-  res.json({ pricedCount: getPricedCount() });
+    const stats = readJson(STATS_FILE, { pricedCount: 0 });
+    res.json({ pricedCount: Number(stats.pricedCount) || 0 });
 });
 
 app.post('/api/stats/increment', (_req, res) => {
-  res.json({ pricedCount: incrementPricedCount() });
+    const stats = readJson(STATS_FILE, { pricedCount: 0 });
+    stats.pricedCount = (Number(stats.pricedCount) || 0) + 1;
+    writeJson(STATS_FILE, stats);
+    res.json({ pricedCount: stats.pricedCount });
 });
 
-async function handleCalculateRequest(req, res) {
-  const url = String(
-    req.body?.url || req.body?.cartUrl || req.body?.sharedLink || ''
-  ).trim();
-
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return res.status(400).json({
-      success: false,
-      ok: false,
-      error: 'ضع رابط السلة كامله وليس منتج واحد !'
-    });
-  }
-
-  if (isProductOnlyUrl(url)) {
-    return res.status(400).json({
-      success: false,
-      ok: false,
-      code: 'SHEIN_PROTECTED',
-      error: 'ضع رابط السلة كامله وليس منتج واحد !'
-    });
-  }
-
-  try {
-    const data = await runCartScrape(url);
-    if (!Array.isArray(data.items) || !data.items.length) {
-      return res.status(422).json({
-        success: false,
-        ok: false,
-        code: 'WORKER_EMPTY',
-        error: 'تعذر قراءة السلة تلقائياً. استخدم الحساب اليدوي بالأسفل.'
-      });
+app.post('/api/calculate', async (req, res) => {
+    const url = String(req.body?.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) {
+        return res.status(400).json({ success: false, error: 'رابط غير صالح.' });
     }
 
-    return res.json({
-      success: true,
-      ok: true,
-      ...data
+    const result = await scrapeSheinCart(url);
+    if (!result.success) {
+        return res.status(422).json(result);
+    }
+
+    const rate = Number(result.exchangeRate || result.rate || DEFAULT_RATE);
+    const roundTo = Number(result.roundTo || 50);
+    const totalRoundTo = Number(result.totalRoundTo || 1000);
+    const items = Array.isArray(result.items) ? result.items : [];
+
+    const totalUsd = Number(
+        (
+            result.totalUsd ??
+            items.reduce((sum, i) => sum + (Number(i.priceUsd ?? i.usd) || 0) * (Number(i.quantity) || 1), 0)
+        ).toFixed(2)
+    );
+    const totalIqd = roundToStep(totalUsd * rate, totalRoundTo);
+
+    return res.status(200).json({
+        ...result,
+        store: STORE_NAME,
+        quoteId: buildQuoteId(),
+        createdAt: new Date().toISOString(),
+        exchangeRate: rate,
+        rate,
+        roundTo,
+        totalRoundTo,
+        totalUsd,
+        totalIqd,
+        totalWithDeliveryIqd: totalIqd + DELIVERY_FEE_IQD,
+        availableCount: items.filter((i) => i.available !== false).length
     });
-  } catch (err) {
-    console.error('[api/calculate] error:', err.message);
-    const resolvedUrl = String(err.resolvedUrl || '');
-    const isProtected = Boolean(err.captchaDetected) || isProductOnlyUrl(resolvedUrl);
-    return res.status(isProtected ? 422 : 504).json({
-      success: false,
-      ok: false,
-      code: isProtected ? 'SHEIN_PROTECTED' : 'WORKER_UNREACHABLE',
-      resolvedUrl,
-      error: isProtected
-        ? 'ضع رابط السلة كامله وليس منتج واحد !'
-        : 'تعذر الوصول إلى خدمة جلب السلة حالياً. استخدم الحساب اليدوي بالأسفل.'
-    });
-  }
-}
-
-app.post('/api/calculate', handleCalculateRequest);
-app.post('/api/quote', handleCalculateRequest);
-
-app.post('/api/recalculate', (req, res) => {
-  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-  const exchangeRate = Number(req.body?.exchangeRate || DEFAULT_RATE);
-  const items = normalizeWorkerItems(rawItems).map((item) => ({
-    ...item,
-    iqd: roundUpTo(item.priceUsd * exchangeRate, ROUND_TO)
-  }));
-  const totalUsd = Number(
-    items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
-  );
-  const totalIqd = roundUpTo(totalUsd * exchangeRate, TOTAL_ROUND_TO);
-
-  return res.json({
-    ok: true,
-    items,
-    totalUsd,
-    totalIqd,
-    deliveryIqd: DELIVERY_FEE_IQD,
-    grandTotalIqd: totalIqd + DELIVERY_FEE_IQD,
-    exchangeRate,
-    roundTo: ROUND_TO,
-    totalRoundTo: TOTAL_ROUND_TO
-  });
 });
 
 app.post('/api/orders', (req, res) => {
-  const payload = req.body || {};
-  const id = sanitizeOrderId(payload.code);
-  const exchangeRate = Number(payload.exchangeRate || DEFAULT_RATE);
-  const items = Array.isArray(payload.items) ? payload.items : [];
+    const order = req.body || {};
+    const code = String(order.code || order.quoteId || '').trim();
+    if (!code) {
+        return res.status(400).json({ error: 'رقم الطلب مطلوب.' });
+    }
 
-  const totalQty = items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-  const productsCount = items.length;
-  const repeatedCount = items.reduce((s, i) => s + Math.max(0, (Number(i.quantity) || 1) - 1), 0);
-  const totalUsd = Number(
-    payload.totalUsd ??
-      items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0)
-  );
-  const totalIqd = Number(
-    payload.totalIqd ??
-      (totalQty > 0 ? roundUpTo(totalUsd * exchangeRate, TOTAL_ROUND_TO) + DELIVERY_FEE_IQD : 0)
-  );
-
-  const record = {
-    code: id,
-    createdAtLabel:
-      payload.createdAtLabel ||
-      new Date().toLocaleString('ar-IQ', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-      }),
-    customer: payload.customer || {},
-    items,
-    totalUsd: Number(totalUsd.toFixed(2)),
-    totalIqd,
-    totalQty,
-    productsCount,
-    repeatedCount,
-    exchangeRate,
-    cartLink: String(payload.cartLink || ''),
-    savedAt: Date.now()
-  };
-
-  saveOrderRecord(id, record);
-
-  return res.status(201).json({
-    ok: true,
-    id,
-    url: getBaseUrl(req) + '/s/' + encodeURIComponent(id)
-  });
-});
-
-app.get('/s/:id', (req, res) => {
-  const id = sanitizeOrderId(req.params.id);
-  const order = getOrderRecord(id);
-  const baseUrl = getBaseUrl(req);
-  const iconUrl = baseUrl + '/favicon.png';
-
-  if (!order) {
-    return res.status(404).type('html').send(
-      '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="' +
-        iconUrl +
-        '"><title>الطلب غير موجود</title></head><body style="font-family:sans-serif;background:#090614;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center"><div><h2>الطلب غير موجود</h2><p style="color:#d8b4fe">تأكد من رابط الطلب أو أعد إرساله من الحاسبة.</p></div></body></html>'
+    const rate = Number(order.exchangeRate || order.rate || DEFAULT_RATE);
+    const items = Array.isArray(order.items) ? order.items : [];
+    const totalUsd = Number(
+        (
+            order.totalUsd ??
+            items.reduce((sum, i) => sum + (Number(i.priceUsd ?? i.usd) || 0) * (Number(i.quantity) || 1), 0)
+        ).toFixed(2)
     );
-  }
+    const totalIqd = Number(order.totalIqd || roundToStep(totalUsd * rate, 1000));
 
-  const itemsHtml = (order.items || [])
-    .map((item, idx) => {
-      const qty = Number(item.quantity) || 1;
-      const unitUsd = Number(item.priceUsd) || 0;
-      const unitIqd = roundUpTo(unitUsd * (order.exchangeRate || DEFAULT_RATE), ROUND_TO);
-      const lineIqd = unitIqd * qty;
-      const repeated = qty > 1;
-      const img = item.image
-        ? '<img src="' + escapeHtml(item.image) + '" alt="" class="item-img">'
-        : '<div class="item-img item-ph">🛍️</div>';
+    const orders = readJson(ORDERS_FILE, {});
+    const record = {
+        store: STORE_NAME,
+        quoteId: code,
+        createdAt: order.createdAt || new Date().toISOString(),
+        groupId: order.groupId || '',
+        cartUrl: order.cartUrl || order.cartLink || '',
+        sharedLink: order.sharedLink || order.cartLink || '',
+        customer: order.customer || {},
+        items,
+        availableCount: items.length,
+        totalUsd,
+        totalIqd,
+        rate,
+        exchangeRate: rate,
+        roundTo: Number(order.roundTo || 50),
+        totalRoundTo: Number(order.totalRoundTo || 1000),
+        totalQty: Number(order.totalQty || items.reduce((s, i) => s + (Number(i.quantity) || 1), 0)),
+        productsCount: Number(order.productsCount || items.length),
+        repeatedCount: Number(order.repeatedCount || items.reduce((s, i) => s + Math.max(0, (Number(i.quantity) || 1) - 1), 0)),
+        summaryToken: crypto.randomBytes(16).toString('base64url'),
+        savedAt: new Date().toISOString()
+    };
 
-      return (
-        '<div class="item-card ' +
-        (repeated ? 'item-repeated' : '') +
-        '">' +
-        img +
-        '<div class="item-meta">' +
-        '<div class="item-title">' +
-        (idx + 1) +
-        '. ' +
-        escapeHtml(item.name || 'منتج من شي إن') +
-        '</div>' +
-        (item.variant ? '<div class="item-var">' + escapeHtml(item.variant) + '</div>' : '') +
-        '<div class="item-tags">' +
-        (repeated
-          ? '<span class="badge-rep">× ' + qty + ' • مكرر</span>'
-          : '<span class="badge-qty">× ' + qty + '</span>') +
-        '<span class="unit-txt">' +
-        unitIqd.toLocaleString('en-US') +
-        ' د.ع للقطعة</span>' +
-        '</div></div>' +
-        '<div class="item-total">' +
-        lineIqd.toLocaleString('en-US') +
-        ' د.ع</div></div>'
-      );
-    })
-    .join('');
+    orders[code] = record;
+    writeJson(ORDERS_FILE, orders);
 
-  const customer = order.customer || {};
-  const customerLines = [
-    customer.fullName ? 'الاسم: ' + escapeHtml(customer.fullName) : '',
-    customer.phoneMain ? 'الهاتف: ' + escapeHtml(customer.phoneMain) : '',
-    customer.governorate ? 'المحافظة: ' + escapeHtml(customer.governorate) : '',
-    customer.area ? 'المنطقة: ' + escapeHtml(customer.area) : ''
-  ]
-    .filter(Boolean)
-    .join(' • ');
-
-  const safeCode = escapeHtml(order.code);
-  const safeDate = escapeHtml(order.createdAtLabel || '');
-  const safeTotalIqd = Number(order.totalIqd || 0).toLocaleString('en-US');
-  const safeTotalUsd = Number(order.totalUsd || 0).toFixed(2);
-  const safeRate = Number(order.exchangeRate || DEFAULT_RATE).toLocaleString('en-US');
-
-  return res.type('html').send(
-    '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<link rel="icon" type="image/png" href="' + iconUrl + '">' +
-      '<link rel="apple-touch-icon" href="' + iconUrl + '">' +
-      '<meta property="og:title" content="Noor Al-Shams Store • ' + safeCode + '">' +
-      '<meta property="og:description" content="تفاصيل السلة • ' + safeTotalIqd + ' د.ع">' +
-      '<meta property="og:image" content="' + iconUrl + '">' +
-      '<title>تفاصيل السلة (' + safeCode + ') | Noor Al-Shams Store</title>' +
-      '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>' +
-      '<style>' +
-      '*{box-sizing:border-box}' +
-      'body{margin:0;min-height:100vh;padding:18px 14px 36px;color:#f8f5ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;' +
-      'background:radial-gradient(circle at 15% 12%,rgba(168,85,247,.28),transparent 42%),radial-gradient(circle at 85% 18%,rgba(56,189,248,.18),transparent 40%),linear-gradient(160deg,#090614 0%,#160d2e 48%,#241347 100%)}' +
-      '.wrap{max-width:480px;margin:0 auto}' +
-      '.sheet{background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.06));backdrop-filter:blur(22px);border:1px solid rgba(226,212,255,.28);border-radius:28px;overflow:hidden;box-shadow:0 22px 50px rgba(5,2,16,.55)}' +
-      '.top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid rgba(226,212,255,.18)}' +
-      '.code{font-size:18px;font-weight:900;color:#fff}.sub{font-size:11px;color:#e9d5ff;opacity:.85;margin-top:2px}' +
-      '.brand{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);font-weight:800;font-size:12px;color:#fff}' +
-      '.brand img{width:28px;height:28px;border-radius:999px;object-fit:cover}' +
-      '.body{padding:16px;display:flex;flex-direction:column;gap:14px}' +
-      '.cust{font-size:12px;color:#f3e8ff;background:rgba(15,9,32,.55);border:1px solid rgba(226,212,255,.18);padding:10px 12px;border-radius:16px;font-weight:700}' +
-      '.hero{background:linear-gradient(135deg,rgba(192,132,252,.45),rgba(129,140,248,.38),rgba(56,189,248,.28));border:1px solid rgba(255,255,255,.35);border-radius:22px;padding:16px}' +
-      '.hero-top{display:flex;justify-content:space-between;align-items:flex-start}' +
-      '.price{font-size:30px;font-weight:900;color:#fff;line-height:1.15}' +
-      '.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22)}' +
-      '.stats div span{display:block;font-size:10px;color:#e9d5ff}.stats div strong{font-size:14px;font-weight:900;color:#fff}' +
-      '.items{display:flex;flex-direction:column;gap:10px}' +
-      '.item-card{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(226,212,255,.2);border-radius:18px;padding:11px}' +
-      '.item-repeated{background:rgba(244,63,94,.14);border-color:rgba(251,113,133,.55)}' +
-      '.item-img{width:58px;height:58px;border-radius:14px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,.2)}' +
-      '.item-ph{display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12)}' +
-      '.item-meta{flex:1;min-width:0}.item-title{font-weight:800;font-size:13px;color:#fff}.item-var{font-size:11px;color:#ddd6fe;margin-top:2px}' +
-      '.item-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}' +
-      '.badge-rep{background:#e11d48;color:#fff;font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px}' +
-      '.badge-qty{background:rgba(255,255,255,.14);color:#f3e8ff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px}' +
-      '.unit-txt{font-size:11px;color:#cbd5e1}.item-total{font-weight:900;font-size:13px;color:#6ee7b7;white-space:nowrap}' +
-      '.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}' +
-      'button{border:1px solid rgba(255,255,255,.32);border-radius:16px;padding:13px;font-weight:900;font-size:13px;cursor:pointer;color:#fff}' +
-      '.btn-img{background:rgba(255,255,255,.16)}.btn-pdf{background:linear-gradient(135deg,#c084fc,#818cf8,#38bdf8)}' +
-      '@media print{.actions{display:none}body{background:#fff;padding:0;color:#0f172a}.sheet{background:#fff;color:#0f172a;border:0;box-shadow:none}.code,.item-title,.stats div strong{color:#0f172a}.item-total{color:#047857}}' +
-      '</style></head><body><div class="wrap"><div id="sheet" class="sheet"><div class="top"><div><div class="sub">تفاصيل السلة</div><div class="code">' +
-      safeCode +
-      '</div><div class="sub">' +
-      safeDate +
-      '</div></div><div class="brand"><img src="' +
-      iconUrl +
-      '" alt="" onerror="this.style.display=\'none\'"><span>Noor Al-Shams</span></div></div><div class="body">' +
-      (customerLines ? '<div class="cust">' + customerLines + '</div>' : '') +
-      '<div class="hero"><div class="hero-top"><div><div class="sub">السعر الكلي</div><div class="price">' +
-      safeTotalIqd +
-      ' د.ع</div></div><div style="text-align:left;font-size:12px;font-weight:800"><div>$' +
-      safeTotalUsd +
-      '</div><div class="sub">شحن مجاني</div></div></div><div class="stats">' +
-      '<div><span>عدد القطع</span><strong>' + Number(order.totalQty || 0) + '</strong></div>' +
-      '<div><span>المنتجات</span><strong>' + Number(order.productsCount || 0) + '</strong></div>' +
-      '<div><span>قطع مكررة</span><strong>' + Number(order.repeatedCount || 0) + '</strong></div>' +
-      '<div><span>سعر الصرف</span><strong>' + safeRate + '</strong></div>' +
-      '</div></div><div class="items">' +
-      itemsHtml +
-      '</div></div></div><div class="actions">' +
-      '<button class="btn-img" onclick="saveImg()">حفظ صورة</button>' +
-      '<button class="btn-pdf" onclick="window.print()">تنزيل PDF</button>' +
-      '</div></div>' +
-      '<script>async function saveImg(){const el=document.getElementById("sheet");const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:"#160d2e"});const a=document.createElement("a");a.download="' +
-      safeCode +
-      '.png";a.href=canvas.toDataURL("image/png");a.click();}</script></body></html>'
-  );
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    return res.json({
+        code,
+        quoteId: code,
+        summaryToken: record.summaryToken,
+        url: `${baseUrl}/s/${encodeURIComponent(code)}`
+    });
 });
 
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+app.get('/api/orders/:code', (req, res) => {
+    const orders = readJson(ORDERS_FILE, {});
+    const order = orders[req.params.code];
+    if (!order) {
+        return res.status(404).json({ error: 'الطلب غير موجود' });
+    }
+    return res.json(order);
+});
+
+app.get('/s/:code', (req, res) => {
+    const orders = readJson(ORDERS_FILE, {});
+    const order = orders[req.params.code];
+    if (!order) {
+        return res.status(404).send('الطلب غير موجود');
+    }
+
+    const itemsHtml = (order.items || [])
+        .map((item, idx) => {
+            const qty = Number(item.quantity) || 1;
+            const usd = Number(item.priceUsd ?? item.usd) || 0;
+            const iqd = Number(item.iqd || roundToStep(usd * (order.rate || DEFAULT_RATE), 50));
+            const beforeBadge = item.iqdBefore
+                ? `<span style="text-decoration:line-through;color:#fca5a5;margin-inline-end:8px;">${Number(item.iqdBefore).toLocaleString('en-US')} د.ع</span>`
+                : '';
+            const discBadge = item.discount
+                ? `<span style="background:#be123c;color:#fff;padding:2px 6px;border-radius:999px;font-size:11px;">-${item.discount}%</span>`
+                : '';
+            return `
+                <div style="display:flex;gap:12px;align-items:center;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:12px;margin-bottom:10px;">
+                    ${item.image ? `<img src="${item.image}" alt="" style="width:56px;height:56px;border-radius:10px;object-fit:cover;">` : ''}
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:700;font-size:14px;">${idx + 1}. ${item.name || 'منتج'}</div>
+                        <div style="font-size:12px;color:#d8b4fe;">${item.attr || item.variant || ''}</div>
+                        <div style="font-size:12px;margin-top:4px;">× ${qty} • $${usd.toFixed(2)} • ${beforeBadge}<strong>${iqd.toLocaleString('en-US')} د.ع</strong> ${discBadge}</div>
+                    </div>
+                </div>
+            `;
+        })
+        .join('');
+
+    res.type('html').send(`
+        <!doctype html>
+        <html lang="ar" dir="rtl">
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>طلب ${order.quoteId || order.code}</title>
+        </head>
+        <body style="font-family:sans-serif;background:#140b2c;color:#f8f5ff;padding:20px;max-width:680px;margin:auto;">
+            <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(216,180,254,0.3);border-radius:20px;padding:20px;">
+                <h2 style="margin:0 0 6px;">تفاصيل الطلب: ${order.quoteId || order.code}</h2>
+                <p style="color:#d8b4fe;margin:0 0 16px;font-size:13px;">${order.createdAt || ''}</p>
+                <p><strong>الاسم:</strong> ${order.customer?.fullName || '-'}</p>
+                <p><strong>الهاتف:</strong> ${order.customer?.phoneMain || '-'}</p>
+                <p><strong>المحافظة:</strong> ${order.customer?.governorate || '-'} — ${order.customer?.area || ''}</p>
+                <p><strong>السعر الكلي:</strong> ${Number(order.totalIqd || 0).toLocaleString('en-US')} د.ع ($${Number(order.totalUsd || 0).toFixed(2)})</p>
+                <p style="font-size:13px;color:#cbd5e1;">سعر الصرف: ${order.rate || DEFAULT_RATE} | تقريب القطعة: ${order.roundTo || 50} | تقريب الكلي: ${order.totalRoundTo || 1000}</p>
+                <hr style="border-color:rgba(255,255,255,0.14);margin:16px 0;">
+                ${itemsHtml}
+            </div>
+        </body>
+        </html>
+    `);
 });
 
 app.listen(PORT, () => {
-  console.log('Server running on port ' + PORT);
+    console.log(`Server listening on http://localhost:${PORT}`);
 });
