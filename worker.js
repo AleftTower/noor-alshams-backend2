@@ -14,7 +14,7 @@ const CACHE_TTL_MS = Number.isFinite(Number(process.env.CACHE_TTL_MS))
 const MAX_CACHE_ENTRIES = 500;
 const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const ROUND_ITEM_TO = Number(process.env.ROUND_ITEM_TO || 50);
-const ROUND_TOTAL_TO = Number(process.env.ROUND_TOTAL_TO || 500);
+const ROUND_TOTAL_TO = Number(process.env.ROUND_TOTAL_TO || 1000);
 
 function resolvePriceMarkup() {
   const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1');
@@ -23,6 +23,21 @@ function resolvePriceMarkup() {
 }
 
 const PRICE_MARKUP = resolvePriceMarkup();
+
+// Which SHEIN web price to charge: retail (pre-discount), sale, or unit (shown on the page).
+const PRICE_FIELD = ['retail', 'sale', 'unit'].includes(process.env.PRICE_FIELD)
+  ? process.env.PRICE_FIELD
+  : 'retail';
+
+// Manual final USD prices, e.g. PRICE_OVERRIDES=I9431ldxe9rq=54.43,569933925=9.26
+// A SKU wins over a goods_id. No markup is added. Remove entries once prices change.
+const PRICE_OVERRIDES = new Map(
+  (process.env.PRICE_OVERRIDES || '')
+    .split(',')
+    .map((entry) => entry.split('=').map((part) => part.trim()))
+    .filter(([key, value]) => key && Number(value) > 0)
+    .map(([key, value]) => [key, Number(value)])
+);
 
 app.use(express.json({ limit: '512kb' }));
 
@@ -184,7 +199,13 @@ function normalizePriceToUsd(amount, currency = 'USD') {
 
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+  const preferred = {
+    retail: node?.retailPrice,
+    sale: node?.salePrice,
+    unit: node?.priceData?.unitPrice?.price
+  }[PRICE_FIELD];
   const priceObjs = [
+    preferred,
     node?.retailPrice,
     node?.retail_price,
     node?.salePrice,
@@ -265,6 +286,80 @@ function isRecommendationKey(key = '') {
   );
 }
 
+// Set PRICE_DEBUG_IDS=569933925,428611088 to log where each item's prices come from.
+const PRICE_DEBUG_IDS = new Set(
+  (process.env.PRICE_DEBUG_IDS || '').split(',').map((id) => id.trim()).filter(Boolean)
+);
+
+function logPriceNodes(json, url, node = json, path = '$') {
+  if (!node || typeof node !== 'object') return;
+  const id = String(node.goods_id || node.goodsId || '');
+  if (PRICE_DEBUG_IDS.has(id)) {
+    const usd = (price) => price?.usdAmount ?? price?.amount;
+    console.log('[price-debug]', JSON.stringify({
+      id,
+      url,
+      path,
+      retailPrice: usd(node.retailPrice),
+      salePrice: usd(node.salePrice),
+      unitPrice: usd(node.priceData?.unitPrice?.price),
+      originalPrice: usd(node.priceData?.originalPrice?.price),
+      afterCouponPrice: usd(node.coupon_prices?.[0]?.after_coupon_price),
+      mallCode: node.mall_code,
+      sku: node.sku_code
+    }));
+  }
+  for (const [key, value] of Object.entries(node)) {
+    logPriceNodes(json, url, value, Array.isArray(node) ? `${path}[${key}]` : `${path}.${key}`);
+  }
+}
+
+const LANDING_PATH = '/bff-api/order/cart/share/landing';
+
+function isLandingResponse(response) {
+  return (
+    response.request().method() === 'POST' &&
+    new URL(response.url()).pathname.endsWith(LANDING_PATH)
+  );
+}
+
+// One entry per cart line, priced from PRICE_FIELD. Returns null if the response
+// is unusable or any line has no price, so a quote never silently drops an item.
+function parseLandingLines(json) {
+  const products = json?.info?.normalProducts;
+  if (String(json?.code) !== '0' || !Array.isArray(products)) return null;
+
+  const lines = products.map((product) => {
+    const prices = {
+      retail: product.retailPrice,
+      sale: product.salePrice,
+      unit: product.priceData?.unitPrice?.price
+    };
+    const priceUsd = parsePrice((prices[PRICE_FIELD] ?? prices.sale)?.usdAmount);
+    if (priceUsd === null) return null;
+
+    const origUsd = parsePrice(product.priceData?.originalPrice?.price?.usdAmount);
+    const qty = parseInt(product.quantity ?? product.qty ?? product.goods_num ?? 1, 10);
+    const variant = String(product.goodsAttr || '').trim().slice(0, 120);
+
+    return {
+      id: String(product.goods_id || '').trim(),
+      sku: String(product.sku_code || product.itemSku || '').trim() || null,
+      name: String(product.goods_name || '').trim().slice(0, 220),
+      variant,
+      attr: variant,
+      quantity: Number.isFinite(qty) && qty > 0 ? qty : 1,
+      priceUsd,
+      origPriceUsd: origUsd > priceUsd ? origUsd : null,
+      image: typeof product.goods_img === 'string' ? product.goods_img : '',
+      available: product.is_on_sale !== 0 && !product.soldOutStatus,
+      lowStock: null
+    };
+  });
+
+  return lines.includes(null) ? null : lines;
+}
+
 function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny = false) {
   if (!node || depth > 10 || out.length >= 30) return;
 
@@ -320,6 +415,7 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
 
     out.push({
       id: String(goodsId || sku || '').trim(),
+      lineId: String(node.cart_id || node.cartId || node.item_id || '').trim(),
       goodsId: String(goodsId || '').trim(),
       sku: String(sku || '').trim() || null,
       name: String(name).trim().slice(0, 220),
@@ -338,7 +434,7 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   }
 
   for (const [k, val] of Object.entries(node)) {
-    if (isRecommendationKey(k)) continue;
+    if (isRecommendationKey(k) || /^(outStock|unavailable)$/i.test(k)) continue;
     if (val && typeof val === 'object') {
       const nextKey = pathKey ? `${pathKey}.${k}` : k;
       collectCartItemsFromJson(val, out, depth + 1, nextKey, allowAny);
@@ -346,13 +442,13 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   }
 }
 
+// Fallback path only: the same line can turn up in several responses.
 function dedupeItems(items) {
   const byKey = new Map();
 
   for (const item of items) {
-    const key = item.goodsId || item.sku
-      ? `${item.goodsId || item.sku}|${item.variant.toLowerCase()}`
-      : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+    const product = item.sku || item.goodsId || `${item.name.toLowerCase()}|${item.image}`;
+    const key = `${product}|${item.variant.toLowerCase()}|${item.lineId}`;
 
     const existing = byKey.get(key);
     if (!existing) {
@@ -365,7 +461,9 @@ function dedupeItems(items) {
     }
   }
 
-  return [...byKey.values()].map(({ goodsId, _rawPrice, _currency, _priceSource, ...clean }) => clean);
+  return [...byKey.values()].map(
+    ({ goodsId, lineId, _rawPrice, _currency, _priceSource, ...clean }) => clean
+  );
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -374,19 +472,7 @@ async function safeEvaluateDom(page, retries = 3) {
       return await page.evaluate(() => {
         const bodyText = document.body?.innerText || '';
         const hasCaptcha = /captcha|verify|robot|security check/i.test(bodyText);
-
-        const ldScripts = [...document.querySelectorAll('script[type="application/ld+json"]')]
-          .map((s) => s.textContent || '')
-          .map((raw) => {
-            try {
-              return JSON.parse(raw);
-            } catch {
-              return null;
-            }
-          })
-          .filter(Boolean);
-
-        return { hasCaptcha, ldScripts };
+        return { hasCaptcha };
       });
     } catch (err) {
       const msg = String(err?.message || '');
@@ -406,6 +492,8 @@ app.get('/health', (_req, res) => {
     cacheTtlMs: CACHE_TTL_MS,
     proxyConfigured: false,
     priceMarkup: PRICE_MARKUP,
+    priceField: PRICE_FIELD,
+    priceOverrides: PRICE_OVERRIDES.size,
     exchangeRate: EXCHANGE_RATE,
     roundTo: ROUND_ITEM_TO,
     totalRoundTo: ROUND_TOTAL_TO
@@ -474,11 +562,12 @@ app.post('/scrape', async (req, res) => {
     const page = await context.newPage();
     page.setDefaultTimeout(35000);
 
+    let landingHit = false;
+    let landingLines = null;
+    const landingReads = [];
     const cartJsonCandidates = [];
-    const fallbackJsonCandidates = [];
     const apiUrls = [];
     const redirectHints = [];
-    let loggedHits = 0;
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -497,6 +586,21 @@ app.post('/scrape', async (req, res) => {
       const isCartApi = /cart\/share|share_cart|share\/detail|group_detail/i.test(reqUrl);
       const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
 
+      const isLanding = isLandingResponse(response);
+      if (isLanding) {
+        landingHit = true;
+        landingReads.push(
+          response
+            .json()
+            .then((json) => {
+              landingLines = parseLandingLines(json) || landingLines;
+              if (PRICE_DEBUG_IDS.size) logPriceNodes(json, reqUrl);
+            })
+            .catch((err) => console.error('[worker] landing read failed:', err?.message || err))
+        );
+        return;
+      }
+
       if (!contentType.includes('application/json') && !isInterestingUrl) return;
       if (apiUrls.length < 25) apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
 
@@ -504,18 +608,10 @@ app.post('/scrape', async (req, res) => {
 
       try {
         const json = await response.json();
-        const str = JSON.stringify(json);
-        if (loggedHits < 6 && /569933925|428611088|52612368|581413206/.test(str)) {
-          loggedHits += 1;
-          console.log('[worker] hit api:', reqUrl.slice(0, 140));
-        }
+        if (PRICE_DEBUG_IDS.size) logPriceNodes(json, reqUrl);
 
         if (isCartApi) {
           collectCartItemsFromJson(json, cartJsonCandidates, 0, 'cart_share', true);
-        } else if (/share|cart/i.test(reqUrl)) {
-          collectCartItemsFromJson(json, cartJsonCandidates, 0, reqUrl, false);
-        } else {
-          collectCartItemsFromJson(json, fallbackJsonCandidates, 0, reqUrl, false);
         }
       } catch {}
     });
@@ -548,16 +644,11 @@ app.post('/scrape', async (req, res) => {
     const resolvedUrl = page.url();
     const domData = await safeEvaluateDom(page);
 
-    const domItems = [];
-    for (const ld of domData.ldScripts) {
-      collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
-    }
+    await Promise.all(landingReads);
 
-    const rawPool = cartJsonCandidates.length
-      ? cartJsonCandidates
-      : [...domItems, ...fallbackJsonCandidates];
-
-    const baseItems = dedupeItems(rawPool);
+    // The generic walk is only for when SHEIN never calls the landing endpoint.
+    const baseItems = landingHit ? landingLines || [] : dedupeItems(cartJsonCandidates);
+    console.log('[worker] price source:', landingHit ? 'share landing' : 'fallback');
     const elapsedMs = Date.now() - startedAt;
 
     if (!baseItems.length) {
@@ -580,8 +671,9 @@ app.post('/scrape', async (req, res) => {
     }
 
     const items = baseItems.map((item) => {
-      const usd = roundUsd(item.priceUsd * PRICE_MARKUP);
-      const origUsd = item.origPriceUsd ? roundUsd(item.origPriceUsd * PRICE_MARKUP) : null;
+      const override = PRICE_OVERRIDES.get(item.sku) ?? PRICE_OVERRIDES.get(item.id);
+      const usd = roundUsd(override ?? item.priceUsd * PRICE_MARKUP);
+      const origUsd = override === undefined && item.origPriceUsd ? roundUsd(item.origPriceUsd * PRICE_MARKUP) : null;
       const iqd = roundUpToStep(usd * EXCHANGE_RATE, ROUND_ITEM_TO);
       const iqdBefore = origUsd && origUsd > usd ? roundUpToStep(origUsd * EXCHANGE_RATE, ROUND_ITEM_TO) : null;
       const discount = origUsd && origUsd > usd ? Math.round(((origUsd - usd) / origUsd) * 100) : 0;
@@ -597,6 +689,7 @@ app.post('/scrape', async (req, res) => {
         localPrice: `$${usd}`,
         usd,
         priceUsd: usd,
+        priceOverridden: override !== undefined,
         iqd,
         iqdBefore,
         discount,
