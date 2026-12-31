@@ -300,7 +300,7 @@ app.post('/api/calculate', async (req, res) => {
         items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
       ).toFixed(2)
     );
-    const totalIqd = roundUpToStep(totalUsd * exchangeRate, totalRoundTo);
+    const totalIqd = Number(data.totalIqd ?? roundUpToStep(totalUsd * exchangeRate, totalRoundTo));
     const groupId = String(data.groupId || extractGroupId(data.resolvedUrl || '') || reqGroupId || '');
     const cartUrl = String(data.cartUrl || buildKwCartUrl(groupId) || reqCartUrl || '');
     const summaryToken = String(data.summaryToken || crypto.randomBytes(16).toString('base64url'));

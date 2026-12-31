@@ -865,7 +865,7 @@
                     <p id="subtotalUsd" class="text-xs font-bold text-sky-300">بالدولار $0.00</p>
                 </div>
                 <div class="text-left text-xs text-purple-200/85">
-                    <p class="font-bold text-white"><span id="itemCountText">0</span> قطعة • شامل توصيل 5,000 د.ع</p>
+                    <p class="font-bold text-white"><span id="itemCountText">0</span> قطعة • + توصيل 5,000 د.ع</p>
                     <p class="pulse-badge inline-block text-emerald-300 font-bold">شحن مجاني • 15 إلى 25 يوم</p>
                 </div>
             </div>
@@ -1088,6 +1088,7 @@
         const STORE_AVATAR_URL = '/favicon.png';
         const DELIVERY_FEE_IQD = 5000;
         const DEFAULT_RATE = 1450;
+        const DEFAULT_TOTAL_ROUND_TO = 1000;
         const WHATSAPP_NUMBER = '9647756135907';
         const SAVED_CARTS_KEY = 'noor_alshams_saved_carts_v1';
         const CUSTOMER_INFO_KEY = 'noor_alshams_customer_info_v1';
@@ -1444,11 +1445,19 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        // Cart total without delivery: the server's figure while the cart is unchanged,
+        // otherwise the same round-up the worker applies.
+        function cartTotalIqd(cart) {
+            if (Number(cart.totalIqd) > 0) return Number(cart.totalIqd);
+            const usd = Number((cart.items || []).reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0).toFixed(2));
+            const step = Number(cart.totalRoundTo) || DEFAULT_TOTAL_ROUND_TO;
+            return Math.ceil((usd * (cart.exchangeRate || DEFAULT_RATE)) / step) * step;
+        }
+
         function recalcFromItems(animateDir = 0) {
-            const rate = currentCart.exchangeRate || DEFAULT_RATE;
             const totalUsd = Number(currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0).toFixed(2));
             const totalItems = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-            const grandTotal = totalItems > 0 ? Math.round(totalUsd * rate) + DELIVERY_FEE_IQD : 0;
+            const grandTotal = totalItems > 0 ? cartTotalIqd(currentCart) : 0;
 
             currentCart.totalUsd = totalUsd;
             document.getElementById('itemCountText').textContent = totalItems;
@@ -1482,6 +1491,7 @@
             const item = currentCart.items[index];
             if (!item) return;
             const prevQty = Number(item.quantity) || 1;
+            currentCart.totalIqd = null;
             const nextQty = prevQty + delta;
             if (nextQty <= 0) {
                 currentCart.items.splice(index, 1);
@@ -1636,7 +1646,9 @@
                     url,
                     items: data.items || [],
                     totalUsd: Number(data.totalUsd || 0),
-                    exchangeRate: Number(data.exchangeRate || DEFAULT_RATE)
+                    exchangeRate: Number(data.exchangeRate || DEFAULT_RATE),
+                    totalIqd: Number(data.totalIqd) || null,
+                    totalRoundTo: Number(data.totalRoundTo) || DEFAULT_TOTAL_ROUND_TO
                 };
                 renderCartItems();
                 recalcFromItems(0);
@@ -1697,6 +1709,8 @@
                 url: currentCart.url || '',
                 items: currentCart.items,
                 exchangeRate: currentCart.exchangeRate || DEFAULT_RATE,
+                totalIqd: currentCart.totalIqd || null,
+                totalRoundTo: currentCart.totalRoundTo || DEFAULT_TOTAL_ROUND_TO,
                 updatedAt: new Date().toISOString()
             };
             const idx = list.findIndex((x) => x.id === entry.id);
@@ -1725,7 +1739,7 @@
                     const products = items.length;
                     const repeated = items.reduce((s, i) => s + Math.max(0, (Number(i.quantity) || 1) - 1), 0);
                     const usd = items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
-                    const totalIqd = Math.round(usd * (c.exchangeRate || DEFAULT_RATE)) + DELIVERY_FEE_IQD;
+                    const totalIqd = cartTotalIqd(c);
                     const thumb = items.find((i) => i.image)?.image || '';
                     const savedDate = c.updatedAt
                         ? new Date(c.updatedAt).toLocaleString('ar-IQ', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -2017,7 +2031,7 @@
 
             const rate = currentCart.exchangeRate || DEFAULT_RATE;
             const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
-            const totalIqd = Math.round(totalUsd * rate) + DELIVERY_FEE_IQD;
+            const totalIqd = cartTotalIqd(currentCart) + DELIVERY_FEE_IQD;
             const totalQty = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
             const productsCount = currentCart.items.length;
             const repeatedCount = currentCart.items.reduce((s, i) => s + Math.max(0, (Number(i.quantity) || 1) - 1), 0);
