@@ -51,6 +51,11 @@ function roundUpToStep(value, step = 1) {
   return Math.ceil(n / step) * step;
 }
 
+function roundUsd(value) {
+  const n = Number(value) || 0;
+  return Number(n.toFixed(2));
+}
+
 function generateQuoteId() {
   return 'Q-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 }
@@ -94,14 +99,14 @@ async function getBrowser() {
 
 function parsePrice(raw) {
   if (typeof raw === 'number') {
-    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? Number(raw.toFixed(2)) : null;
+    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? roundUsd(raw) : null;
   }
   if (typeof raw !== 'string') return null;
   const cleaned = raw.replace(/,/g, '').trim();
   const match = cleaned.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
   if (!match) return null;
   const val = parseFloat(match[1]);
-  return Number.isFinite(val) && val > 0 && val < 50000 ? Number(val.toFixed(2)) : null;
+  return Number.isFinite(val) && val > 0 && val < 50000 ? roundUsd(val) : null;
 }
 
 function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
@@ -138,20 +143,21 @@ function normalizePriceToUsd(amount, currency = 'USD') {
     BHD: 2.65
   };
   const factor = rates[code] ?? 1;
-  return Number((amount * factor).toFixed(2));
+  return roundUsd(amount * factor);
 }
 
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+  // أولوية retailPrice ثم salePrice لمطابقة تسعير السلة كما في لوسيل
   const priceObjs = [
+    node?.retailPrice,
+    node?.retail_price,
     node?.salePrice,
     node?.sale_price,
     node?.currentPrice,
     node?.current_price,
     node?.showUnitPriceInfo?.price,
-    node?.priceData?.unitPrice?.price,
-    node?.retailPrice,
-    node?.retail_price
+    node?.priceData?.unitPrice?.price
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
@@ -176,9 +182,9 @@ function extractPriceUsdFromNode(node) {
   }
 
   const directCandidates = [
+    node?.unit_price,
     node?.promotion_price,
     node?.promotionPrice,
-    node?.unit_price,
     offers?.price,
     node?.price
   ];
@@ -206,9 +212,7 @@ function extractOrigPriceUsdFromNode(node, currentUsd) {
     node?.originalPrice?.amount,
     node?.original_price,
     node?.linePrice?.amount,
-    node?.line_price,
-    node?.retailPrice?.amount,
-    node?.retail_price
+    node?.line_price
   ];
 
   for (const c of origCandidates) {
@@ -526,8 +530,8 @@ app.post('/scrape', async (req, res) => {
     }
 
     const items = baseItems.map((item) => {
-      const usd = Number((item.priceUsd * PRICE_MARKUP).toFixed(2));
-      const origUsd = item.origPriceUsd ? Number((item.origPriceUsd * PRICE_MARKUP).toFixed(2)) : null;
+      const usd = roundUsd(item.priceUsd * PRICE_MARKUP);
+      const origUsd = item.origPriceUsd ? roundUsd(item.origPriceUsd * PRICE_MARKUP) : null;
       const iqd = roundUpToStep(usd * EXCHANGE_RATE, ROUND_ITEM_TO);
       const iqdBefore = origUsd && origUsd > usd ? roundUpToStep(origUsd * EXCHANGE_RATE, ROUND_ITEM_TO) : null;
       const discount = origUsd && origUsd > usd ? Math.round(((origUsd - usd) / origUsd) * 100) : 0;
@@ -552,8 +556,8 @@ app.post('/scrape', async (req, res) => {
       };
     });
 
-    const totalUsd = Number(
-      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
+    const totalUsd = roundUsd(
+      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
     );
     const totalIqd = roundUpToStep(totalUsd * EXCHANGE_RATE, ROUND_TOTAL_TO);
 
