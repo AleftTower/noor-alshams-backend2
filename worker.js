@@ -8,6 +8,7 @@ const app = express();
 const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
 const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
 const STORE_NAME = (process.env.STORE_NAME || 'noor-al-shams').trim();
+const SCRAPER_PROXY_URL = (process.env.SCRAPER_PROXY_URL || '').trim();
 const CACHE_TTL_MS = Number.isFinite(Number(process.env.CACHE_TTL_MS))
   ? Math.max(0, Number(process.env.CACHE_TTL_MS))
   : 10 * 60 * 1000;
@@ -15,6 +16,14 @@ const MAX_CACHE_ENTRIES = 500;
 const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const ROUND_ITEM_TO = Number(process.env.ROUND_ITEM_TO || 50);
 const ROUND_TOTAL_TO = Number(process.env.ROUND_TOTAL_TO || 500);
+const PRICE_FIELD = (process.env.PRICE_FIELD || 'retail').toLowerCase().trim(); // 'retail' | 'unit'
+
+const TARGET_GOODS_IDS = new Set(
+  (process.env.PRICE_DEBUG_IDS || '569933925,428611088,52612368,581413206')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
 
 function resolvePriceMarkup() {
   const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1');
@@ -111,8 +120,23 @@ async function resolveForcedMobileCartUrl(page, originalUrl, hints = []) {
   }
 }
 
+function buildProxyConfig(rawProxyUrl) {
+  if (!rawProxyUrl) return null;
+  try {
+    const u = new URL(rawProxyUrl);
+    const cfg = { server: `${u.protocol}//${u.host}` };
+    if (u.username) cfg.username = decodeURIComponent(u.username);
+    if (u.password) cfg.password = decodeURIComponent(u.password);
+    return cfg;
+  } catch {
+    console.warn('[worker] invalid SCRAPER_PROXY_URL ignored');
+    return null;
+  }
+}
+
 async function getBrowser() {
   if (!browserPromise) {
+    const proxy = buildProxyConfig(SCRAPER_PROXY_URL);
     const launchOptions = {
       headless: true,
       args: [
@@ -122,6 +146,10 @@ async function getBrowser() {
         '--disable-blink-features=AutomationControlled'
       ]
     };
+    if (proxy) {
+      launchOptions.proxy = proxy;
+      console.log('[worker] proxy enabled:', proxy.server);
+    }
 
     console.log('[worker] launching chromium...');
     browserPromise = chromium.launch(launchOptions).catch((err) => {
@@ -184,18 +212,30 @@ function normalizePriceToUsd(amount, currency = 'USD') {
 
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
-  const priceObjs = [
-    node?.retailPrice,
-    node?.retail_price,
-    node?.salePrice,
-    node?.sale_price,
-    node?.currentPrice,
-    node?.current_price,
-    node?.showUnitPriceInfo?.price,
-    node?.priceData?.unitPrice?.price
-  ].filter((p) => p && typeof p === 'object');
+  const priceObjs =
+    PRICE_FIELD === 'unit'
+      ? [
+          node?.priceData?.unitPrice?.price,
+          node?.salePrice,
+          node?.sale_price,
+          node?.currentPrice,
+          node?.current_price,
+          node?.showUnitPriceInfo?.price,
+          node?.retailPrice,
+          node?.retail_price
+        ]
+      : [
+          node?.retailPrice,
+          node?.retail_price,
+          node?.salePrice,
+          node?.sale_price,
+          node?.currentPrice,
+          node?.current_price,
+          node?.showUnitPriceInfo?.price,
+          node?.priceData?.unitPrice?.price
+        ];
 
-  for (const p of priceObjs) {
+  for (const p of priceObjs.filter((x) => x && typeof x === 'object')) {
     const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
     const amt = parsePrice(p.amount ?? p.value ?? p.price);
     const cur = detectCurrencyFromPriceObj(p, node, 'USD');
@@ -242,6 +282,8 @@ function extractPriceUsdFromNode(node) {
 
 function extractOrigPriceUsdFromNode(node, currentUsd) {
   const origCandidates = [
+    node?.priceData?.originalPrice?.price?.usdAmount,
+    node?.priceData?.originalPrice?.price?.amount,
     node?.marketPrice?.amount,
     node?.market_price,
     node?.originalPrice?.amount,
@@ -266,7 +308,7 @@ function isRecommendationKey(key = '') {
 }
 
 function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny = false) {
-  if (!node || depth > 10 || out.length >= 30) return;
+  if (!node || depth > 10 || out.length >= 50) return;
 
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -277,7 +319,7 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
   if (typeof node !== 'object') return;
 
   const isCartContext =
-    allowAny || /cart|share|bag|goods_?list|item_?list|order_?goods|sku_?list/i.test(pathKey);
+    allowAny || /cart|share|bag|goods_?list|item_?list|order_?goods|sku_?list|normalProducts/i.test(pathKey);
 
   const name =
     node.name ||
@@ -350,9 +392,8 @@ function dedupeItems(items) {
   const byKey = new Map();
 
   for (const item of items) {
-    const key = item.goodsId || item.sku
-      ? `${item.goodsId || item.sku}|${item.variant.toLowerCase()}`
-      : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+    const skuOrId = item.sku || item.goodsId || item.id || item.name.toLowerCase();
+    const key = `${skuOrId}|${(item.variant || '').toLowerCase()}`;
 
     const existing = byKey.get(key);
     if (!existing) {
@@ -366,6 +407,53 @@ function dedupeItems(items) {
   }
 
   return [...byKey.values()].map(({ goodsId, _rawPrice, _currency, _priceSource, ...clean }) => clean);
+}
+
+function traceTargetPriceNodes(root, responseUrl, status) {
+  if (!TARGET_GOODS_IDS.size) return;
+  const visited = new WeakSet();
+
+  function walk(node, path = '$', depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 20) return;
+    if (visited.has(node)) return;
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, `${path}[${i}]`, depth + 1));
+      return;
+    }
+
+    const goodsId = String(node.goods_id ?? node.goodsId ?? '');
+    if (TARGET_GOODS_IDS.has(goodsId)) {
+      const priceFields = {};
+      for (const [key, value] of Object.entries(node)) {
+        if (/price|amount|currency|discount|promotion|sku|quantity|goods_num/i.test(key)) {
+          priceFields[key] = value;
+        }
+      }
+
+      console.log(
+        '[PRICE_TRACE]',
+        JSON.stringify({
+          status,
+          responseUrl: responseUrl.slice(0, 140),
+          path,
+          goodsId,
+          skuId: node.sku_id ?? node.skuId ?? node.sku_code ?? node.sku ?? null,
+          quantity: node.quantity ?? node.qty ?? node.goods_num ?? null,
+          priceFields
+        })
+      );
+    }
+
+    for (const [key, value] of Object.entries(node)) {
+      if (value && typeof value === 'object') {
+        walk(value, `${path}.${key}`, depth + 1);
+      }
+    }
+  }
+
+  walk(root);
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -404,7 +492,8 @@ app.get('/health', (_req, res) => {
     store: STORE_NAME,
     cacheSize: cache.size,
     cacheTtlMs: CACHE_TTL_MS,
-    proxyConfigured: false,
+    proxyConfigured: Boolean(SCRAPER_PROXY_URL),
+    priceField: PRICE_FIELD,
     priceMarkup: PRICE_MARKUP,
     exchangeRate: EXCHANGE_RATE,
     roundTo: ROUND_ITEM_TO,
@@ -440,7 +529,7 @@ app.post('/scrape', async (req, res) => {
   }
 
   const requestedGroupId = String(req.body?.groupId || extractGroupId(url) || extractGroupId(sharedLink) || '');
-  const cacheKey = requestedGroupId ? `kw:${requestedGroupId}` : url;
+  const cacheKey = requestedGroupId ? `kw:${requestedGroupId}:${PRICE_FIELD}` : `${url}:${PRICE_FIELD}`;
 
   const cached = getCached(cacheKey);
   if (cached) {
@@ -474,11 +563,11 @@ app.post('/scrape', async (req, res) => {
     const page = await context.newPage();
     page.setDefaultTimeout(35000);
 
+    const bffCartItems = [];
     const cartJsonCandidates = [];
     const fallbackJsonCandidates = [];
     const apiUrls = [];
     const redirectHints = [];
-    let loggedHits = 0;
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -494,6 +583,7 @@ app.post('/scrape', async (req, res) => {
       if (loc && redirectHints.length < 15) redirectHints.push(loc);
 
       const contentType = response.headers()['content-type'] || '';
+      const isBffLanding = reqUrl.includes('/bff-api/order/cart/share/landing');
       const isCartApi = /cart\/share|share_cart|share\/detail|group_detail/i.test(reqUrl);
       const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
 
@@ -504,10 +594,33 @@ app.post('/scrape', async (req, res) => {
 
       try {
         const json = await response.json();
-        const str = JSON.stringify(json);
-        if (loggedHits < 6 && /569933925|428611088|52612368|581413206/.test(str)) {
-          loggedHits += 1;
-          console.log('[worker] hit api:', reqUrl.slice(0, 140));
+
+        // تتبع تشخيصي بدون تغيير السعر
+        traceTargetPriceNodes(json, reqUrl, response.status());
+
+        if (isBffLanding && Array.isArray(json?.info?.normalProducts)) {
+          for (const p of json.info.normalProducts) {
+            const extracted = extractPriceUsdFromNode(p);
+            if (!extracted) continue;
+            const rawQty = parseInt(p.quantity ?? p.qty ?? p.goods_num ?? 1, 10);
+            const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.min(rawQty, 50) : 1;
+            const origUsd = extractOrigPriceUsdFromNode(p, extracted.priceUsd);
+
+            bffCartItems.push({
+              id: String(p.goods_id ?? p.sku_code ?? '').trim(),
+              sku: String(p.sku_code ?? p.sku_id ?? '').trim() || null,
+              name: String(p.goods_name || '').trim().slice(0, 220),
+              variant: String(p.goodsAttr || '').trim().slice(0, 120),
+              attr: String(p.goodsAttr || '').trim().slice(0, 120),
+              quantity: qty,
+              priceUsd: extracted.priceUsd,
+              origPriceUsd: origUsd,
+              image: typeof p.goods_img === 'string' ? p.goods_img : '',
+              available: p.is_sold_out !== true && p.available !== false,
+              lowStock: p.lowStock ?? p.low_stock ?? null
+            });
+          }
+          return;
         }
 
         if (isCartApi) {
@@ -553,11 +666,10 @@ app.post('/scrape', async (req, res) => {
       collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
     }
 
-    const rawPool = cartJsonCandidates.length
-      ? cartJsonCandidates
-      : [...domItems, ...fallbackJsonCandidates];
+    const baseItems = bffCartItems.length
+      ? bffCartItems
+      : dedupeItems(cartJsonCandidates.length ? cartJsonCandidates : [...domItems, ...fallbackJsonCandidates]);
 
-    const baseItems = dedupeItems(rawPool);
     const elapsedMs = Date.now() - startedAt;
 
     if (!baseItems.length) {
@@ -610,6 +722,7 @@ app.post('/scrape', async (req, res) => {
       '[worker] items debug:',
       items.map((x) => ({
         id: x.id,
+        sku: x.sku,
         usd: x.usd,
         iqd: x.iqd,
         iqdBefore: x.iqdBefore,
@@ -632,6 +745,7 @@ app.post('/scrape', async (req, res) => {
       cartUrl: targetUrl,
       sharedLink,
       resolvedUrl,
+      source: bffCartItems.length ? 'bff_landing' : 'fallback',
       items,
       availableCount: items.filter((i) => i.available !== false).length,
       totalUsd,
@@ -641,9 +755,10 @@ app.post('/scrape', async (req, res) => {
       roundTo: ROUND_ITEM_TO,
       totalRoundTo: ROUND_TOTAL_TO,
       markup: PRICE_MARKUP,
+      priceField: PRICE_FIELD,
       summaryToken: crypto.randomBytes(16).toString('base64url')
     };
-    console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd, totalIqd });
+    console.log('[worker] success:', { elapsedMs, source: payload.source, count: items.length, totalUsd, totalIqd });
     setCached(cacheKey, payload);
     return res.json(payload);
   } catch (err) {
@@ -660,5 +775,7 @@ app.post('/scrape', async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Playwright worker running on http://localhost:${PORT} (markup=${PRICE_MARKUP})`);
+  console.log(
+    `Playwright worker running on http://localhost:${PORT} (markup=${PRICE_MARKUP}, field=${PRICE_FIELD}, roundTotal=${ROUND_TOTAL_TO})`
+  );
 });
