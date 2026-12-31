@@ -365,15 +365,36 @@
 
         @media print {
             body * { visibility: hidden; }
-            #orderSheetPrintable, #orderSheetPrintable * { visibility: visible; }
+            #orderSheetPrintable, #orderSheetPrintable * {
+                visibility: visible;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
             #orderSheetPrintable {
                 position: fixed;
                 inset: 0;
                 width: 100%;
-                background: #ffffff !important;
-                color: #0f172a !important;
+                max-width: 440px;
+                margin: auto;
+                background: linear-gradient(155deg, #2b1354, #140b2c) !important;
+                color: #f8f5ff !important;
                 padding: 20px;
+                border-radius: 24px;
             }
+            #sheetItemsList {
+                max-height: none !important;
+                overflow: visible !important;
+            }
+        }
+        body.exporting-sheet #orderSheetPrintable {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            background: linear-gradient(155deg, #2b1354 0%, #140b2c 100%) !important;
+            box-shadow: none !important;
+        }
+        body.exporting-sheet #sheetItemsList {
+            max-height: none !important;
+            overflow: visible !important;
         }
     </style>
 </head>
@@ -928,7 +949,7 @@
                     <i class="fa-regular fa-image"></i>
                     حفظ صورة
                 </button>
-                <button type="button" onclick="window.print()" class="liquid-primary liquid-btn py-3 rounded-2xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5">
+                <button type="button" onclick="exportOrderAsPdf()" class="liquid-primary liquid-btn py-3 rounded-2xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-file-pdf"></i>
                     تنزيل PDF
                 </button>
@@ -1806,11 +1827,54 @@
         async function exportOrderAsImage() {
             const node = document.getElementById('orderSheetPrintable');
             if (!node || typeof html2canvas !== 'function') return;
-            const canvas = await html2canvas(node, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-            const link = document.createElement('a');
-            link.download = `${lastOrderSnapshot?.code || 'order'}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            document.body.classList.add('exporting-sheet');
+            try {
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+                const canvas = await html2canvas(node, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: '#140b2c',
+                    scrollX: 0,
+                    scrollY: 0,
+                    onclone: (clonedDoc) => {
+                        clonedDoc.querySelectorAll('*').forEach((el) => {
+                            el.style.backdropFilter = 'none';
+                            el.style.webkitBackdropFilter = 'none';
+                        });
+                        const list = clonedDoc.getElementById('sheetItemsList');
+                        if (list) {
+                            list.style.maxHeight = 'none';
+                            list.style.overflow = 'visible';
+                        }
+                    }
+                });
+                const link = document.createElement('a');
+                link.download = `${lastOrderSnapshot?.code || 'order'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } finally {
+                document.body.classList.remove('exporting-sheet');
+            }
+        }
+
+        function exportOrderAsPdf() {
+            const list = document.getElementById('sheetItemsList');
+            const prevMaxH = list ? list.style.maxHeight : '';
+            const prevOverflow = list ? list.style.overflow : '';
+            if (list) {
+                list.style.maxHeight = 'none';
+                list.style.overflow = 'visible';
+            }
+            window.print();
+            setTimeout(() => {
+                if (list) {
+                    list.style.maxHeight = prevMaxH;
+                    list.style.overflow = prevOverflow;
+                }
+            }, 500);
         }
 
         async function createOrderLink(order) {
