@@ -8,7 +8,9 @@ const app = express();
 const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
 const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
 const STORE_NAME = (process.env.STORE_NAME || 'noor-al-shams').trim();
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = Number.isFinite(Number(process.env.CACHE_TTL_MS))
+  ? Math.max(0, Number(process.env.CACHE_TTL_MS))
+  : 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const ROUND_ITEM_TO = Number(process.env.ROUND_ITEM_TO || 50);
@@ -28,6 +30,7 @@ const cache = new Map();
 let browserPromise = null;
 
 function getCached(key) {
+  if (CACHE_TTL_MS <= 0) return null;
   const entry = cache.get(key);
   if (!entry) return null;
   if (Date.now() > entry.expiresAt) {
@@ -38,6 +41,7 @@ function getCached(key) {
 }
 
 function setCached(key, value) {
+  if (CACHE_TTL_MS <= 0) return;
   if (cache.has(key)) cache.delete(key);
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   while (cache.size > MAX_CACHE_ENTRIES) {
@@ -60,19 +64,53 @@ function generateQuoteId() {
   return 'Q-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 }
 
-function extractGroupId(url = '') {
+function extractGroupId(input = '') {
+  const text = String(input || '');
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(text);
     const direct = parsed.searchParams.get('group_id') || parsed.searchParams.get('groupId');
     if (direct) return direct;
   } catch {}
-  const match = String(url || '').match(/[?&]group_?id=([^&#]+)/i);
-  return match ? decodeURIComponent(match[1]) : '';
+  const match = text.match(/group[_-]?id["'=:\s]+([A-Za-z0-9+/=_-]{16,})/i);
+  if (match) {
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
+  }
+  return '';
 }
 
-function buildKwCartUrl(groupId = '') {
+function forceMobileKwCartUrl(groupId = '') {
   if (!groupId) return '';
   return `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&local_country=KW&cart_share=1`;
+}
+
+async function resolveForcedMobileCartUrl(page, originalUrl, hints = []) {
+  const candidates = [page.url(), originalUrl, ...hints];
+  for (const c of candidates) {
+    const gid = extractGroupId(c);
+    if (gid) return { groupId: gid, cartUrl: forceMobileKwCartUrl(gid) };
+  }
+
+  // احتياط: البحث عن group_id داخل HTML الصفحة الحالية بعد التحويل
+  try {
+    const html = await page.content();
+    const gid = extractGroupId(html);
+    if (gid) return { groupId: gid, cartUrl: forceMobileKwCartUrl(gid) };
+  } catch {}
+
+  // تحويل أي دومين shein إلى m.shein.com إذا تعذر استخراج group_id
+  try {
+    const u = new URL(page.url() || originalUrl);
+    u.hostname = 'm.shein.com';
+    if (!u.searchParams.get('local_country')) u.searchParams.set('local_country', 'KW');
+    if (!u.searchParams.get('cart_share')) u.searchParams.set('cart_share', '1');
+    return { groupId: '', cartUrl: u.toString() };
+  } catch {
+    return { groupId: '', cartUrl: page.url() || originalUrl };
+  }
 }
 
 async function getBrowser() {
@@ -148,7 +186,6 @@ function normalizePriceToUsd(amount, currency = 'USD') {
 
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
-  // أولوية retailPrice ثم salePrice لمطابقة تسعير السلة كما في لوسيل
   const priceObjs = [
     node?.retailPrice,
     node?.retail_price,
@@ -368,6 +405,7 @@ app.get('/health', (_req, res) => {
     ok: true,
     store: STORE_NAME,
     cacheSize: cache.size,
+    cacheTtlMs: CACHE_TTL_MS,
     proxyConfigured: false,
     priceMarkup: PRICE_MARKUP,
     exchangeRate: EXCHANGE_RATE,
@@ -441,6 +479,7 @@ app.post('/scrape', async (req, res) => {
     const cartJsonCandidates = [];
     const fallbackJsonCandidates = [];
     const apiUrls = [];
+    const redirectHints = [];
 
     await page.route('**/*', (route) => {
       const type = route.request().resourceType();
@@ -452,6 +491,9 @@ app.post('/scrape', async (req, res) => {
 
     page.on('response', async (response) => {
       const reqUrl = response.url();
+      const loc = response.headers()['location'];
+      if (loc && redirectHints.length < 15) redirectHints.push(loc);
+
       const contentType = response.headers()['content-type'] || '';
       const isCartApi = /cart\/share|share_cart|share\/detail|group_detail/i.test(reqUrl);
       const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
@@ -473,29 +515,32 @@ app.post('/scrape', async (req, res) => {
       } catch {}
     });
 
-    let targetUrl = requestedGroupId ? buildKwCartUrl(requestedGroupId) : url;
-    console.log('[worker] navigating (KW/USD):', targetUrl);
+    const initialUrl = requestedGroupId ? forceMobileKwCartUrl(requestedGroupId) : sharedLink || url;
+    console.log('[worker] navigating (KW/USD):', initialUrl);
 
-    await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await page.goto(initialUrl, { waitUntil: 'domcontentloaded' });
     await page
       .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 20000 })
       .catch(() => {});
     await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
-    await page.waitForTimeout(7000);
+    await page.waitForTimeout(4000);
 
-    let resolvedUrl = page.url();
-    const resolvedGroupId = extractGroupId(resolvedUrl) || requestedGroupId;
+    const forced = await resolveForcedMobileCartUrl(page, url, [sharedLink, ...redirectHints]);
+    const targetUrl = forced.cartUrl || initialUrl;
+    const resolvedGroupId = forced.groupId || requestedGroupId;
 
-    if (resolvedGroupId && !/local_country=KW/i.test(resolvedUrl)) {
-      targetUrl = buildKwCartUrl(resolvedGroupId);
+    if (
+      targetUrl &&
+      page.url() !== targetUrl &&
+      (!/local_country=KW/i.test(page.url()) || !/^https:\/\/m\.shein\.com/i.test(page.url()))
+    ) {
+      console.log('[worker] forcing mobile KW url:', targetUrl);
       await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
-      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
-      await page.waitForTimeout(3000);
-      resolvedUrl = page.url();
-    } else if (resolvedGroupId) {
-      targetUrl = buildKwCartUrl(resolvedGroupId);
+      await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+      await page.waitForTimeout(4000);
     }
 
+    const resolvedUrl = page.url();
     const domData = await safeEvaluateDom(page);
 
     const domItems = [];
@@ -555,6 +600,18 @@ app.post('/scrape', async (req, res) => {
         quantity: item.quantity
       };
     });
+
+    console.log(
+      '[worker] items debug:',
+      items.map((x) => ({
+        id: x.id,
+        usd: x.usd,
+        iqd: x.iqd,
+        iqdBefore: x.iqdBefore,
+        discount: x.discount,
+        qty: x.quantity
+      }))
+    );
 
     const totalUsd = roundUsd(
       items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0)
