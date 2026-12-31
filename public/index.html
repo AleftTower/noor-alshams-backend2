@@ -310,6 +310,16 @@
         }
         .price-bump-up { animation: priceBumpUp 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
         .price-bump-down { animation: priceBumpDown 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+        .price-anim.price-tick-up {
+            color: #34d399;
+            text-shadow: 0 0 18px rgba(52, 211, 153, 0.55);
+            transform: scale(1.04);
+        }
+        .price-anim.price-tick-down {
+            color: #fda4af;
+            text-shadow: 0 0 14px rgba(251, 113, 133, 0.35);
+            transform: scale(0.98);
+        }
 
         @keyframes smoothReveal {
             from { opacity: 0; transform: translateY(12px); }
@@ -1349,15 +1359,54 @@
             el.addEventListener('change', saveCustomerInfo);
         });
 
+        let grandCounterRaf = null;
+        let displayedGrandTotal = 0;
+
+        function animateGrandTotalSmooth(targetTotal, direction = 1) {
+            const el = document.getElementById('grandTotalIqd');
+            if (!el) return;
+
+            cancelAnimationFrame(grandCounterRaf);
+            const startVal = Number.isFinite(displayedGrandTotal) ? displayedGrandTotal : targetTotal;
+            const diff = targetTotal - startVal;
+            if (diff === 0) {
+                el.textContent = formatNum(targetTotal);
+                return;
+            }
+
+            el.classList.remove('price-bump-up', 'price-bump-down', 'price-tick-up', 'price-tick-down');
+            el.classList.add(diff > 0 ? 'price-tick-up' : 'price-tick-down');
+
+            const duration = Math.min(460, Math.max(180, Math.abs(diff) / 45));
+            const startTime = performance.now();
+
+            function step(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const current = Math.round(startVal + diff * eased);
+                displayedGrandTotal = current;
+                el.textContent = formatNum(current);
+
+                if (progress < 1) {
+                    grandCounterRaf = requestAnimationFrame(step);
+                } else {
+                    displayedGrandTotal = targetTotal;
+                    el.textContent = formatNum(targetTotal);
+                    setTimeout(() => {
+                        el.classList.remove('price-tick-up', 'price-tick-down');
+                    }, 260);
+                }
+            }
+
+            grandCounterRaf = requestAnimationFrame(step);
+        }
+
         function triggerBump(el, direction) {
             if (!el) return;
+            if (el.id === 'grandTotalIqd') return;
             el.classList.remove('qty-bump-up', 'qty-bump-down', 'price-bump-up', 'price-bump-down');
             void el.offsetWidth;
-            if (el.id === 'grandTotalIqd') {
-                el.classList.add(direction > 0 ? 'price-bump-up' : 'price-bump-down');
-            } else {
-                el.classList.add(direction > 0 ? 'qty-bump-up' : 'qty-bump-down');
-            }
+            el.classList.add(direction > 0 ? 'qty-bump-up' : 'qty-bump-down');
         }
 
         function setCartViewMode(active) {
@@ -1382,9 +1431,12 @@
             document.getElementById('cartTopCount').textContent = `${totalItems} قطعة`;
 
             const grandEl = document.getElementById('grandTotalIqd');
-            grandEl.textContent = formatNum(grandTotal);
-            if (animateDir !== 0 && grandTotal !== lastGrandTotal) {
-                triggerBump(grandEl, grandTotal > lastGrandTotal ? 1 : -1);
+            if (animateDir === 0 || lastGrandTotal === 0) {
+                cancelAnimationFrame(grandCounterRaf);
+                displayedGrandTotal = grandTotal;
+                grandEl.textContent = formatNum(grandTotal);
+            } else if (grandTotal !== lastGrandTotal) {
+                animateGrandTotalSmooth(grandTotal, grandTotal > lastGrandTotal ? 1 : -1);
             }
             lastGrandTotal = grandTotal;
         }
@@ -1456,6 +1508,7 @@
         function resetCart() {
             currentCart = { id: null, title: '', url: '', items: [], totalUsd: 0, exchangeRate: DEFAULT_RATE };
             lastGrandTotal = 0;
+            displayedGrandTotal = 0;
             document.getElementById('cartUrlInput').value = '';
             document.getElementById('manualFallbackBox').classList.add('hidden');
             document.getElementById('calcFeedback').classList.add('hidden');
