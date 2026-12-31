@@ -981,6 +981,27 @@
         </div>
     </div>
 
+<!-- Info Chip Details Modal (Liquid Glass) -->
+    <div id="infoPopupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="modal-panel relative rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4 border border-purple-300/35 shadow-[0_24px_60px_rgba(88,28,135,0.55)]"
+             style="background: linear-gradient(155deg, rgba(109, 40, 217, 0.55), rgba(22, 13, 46, 0.92)); backdrop-filter: blur(22px) saturate(165%);">
+            <button type="button" onclick="closeModal('infoPopupModal')" class="liquid-btn w-9 h-9 rounded-2xl flex items-center justify-center text-white absolute top-3.5 left-3.5" aria-label="إغلاق">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+            <div id="infoPopupIconWrap" class="w-14 h-14 mx-auto rounded-2xl bg-purple-400/20 border border-purple-200/35 flex items-center justify-center text-2xl text-purple-100 shadow-inner">
+                <i id="infoPopupIcon" class="fa-solid fa-tree text-emerald-300"></i>
+            </div>
+            <div class="space-y-1.5">
+                <h3 id="infoPopupTitle" class="text-xl font-extrabold text-white"></h3>
+                <p id="infoPopupSubtitle" class="text-xs font-bold text-purple-200/80"></p>
+            </div>
+            <p id="infoPopupBody" class="text-xs sm:text-sm text-purple-100/90 leading-relaxed text-right rounded-2xl bg-purple-950/55 border border-purple-200/20 p-3.5"></p>
+            <button type="button" onclick="closeModal('infoPopupModal')" class="liquid-primary liquid-btn w-full py-3 rounded-2xl text-sm font-extrabold text-white">
+                تمام
+            </button>
+        </div>
+    </div>
+
     <!-- Install Modal -->
     <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
         <div class="modal-panel liquid-card rounded-[28px] max-w-md w-full p-5 space-y-4 border-purple-200/30">
@@ -1797,232 +1818,102 @@
             window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
         }
 
+const INFO_POPUPS = {
+            christmas: {
+                icon: 'fa-solid fa-tree text-emerald-300',
+                title: 'كل عام وأنتم بخير 🎄',
+                subtitle: 'عروض الكرسمس • Noor Al-Shams Store',
+                body: 'كل عام وأنتم بخير وسنة مليئة بالخير والفرح! استمتعوا بعروض الكرسمس وحساب سلة SHEIN بسعر صرف ثابت 1,450 د.ع وشحن دولي مجاني بالكامل.'
+            },
+            basket: {
+                icon: 'fa-solid fa-bag-shopping text-fuchsia-300',
+                title: 'سعرنا 1 سلة',
+                subtitle: 'تسعير شفاف بدون تعقيد',
+                body: 'نحسب السلة كسلة واحدة واضحة بسعر صرف 1,450 د.ع للدولار، مع إمكانية تعديل كميات القطع المكررة قبل تثبيت الطلب بدون أي عمولات مخفية على كل قطعة.'
+            },
+            shipping: {
+                icon: 'fa-solid fa-truck-fast text-sky-300',
+                title: 'الشحن مجاني بالكامل',
+                subtitle: 'بدون وزن أو جمارك إضافية',
+                body: 'يشمل العرض شحن دولي مجاني بالكامل بدون عمولات وزن إضافية؛ يضاف فقط أجور توصيل المحافظات الثابتة (5,000 د.ع) على إجمالي الطلب.'
+            },
+            delivery: {
+                icon: 'fa-solid fa-location-dot text-rose-300',
+                title: 'توصيل المحافظات 5 آلاف',
+                subtitle: 'لكافة محافظات العراق',
+                body: 'أجور التوصيل داخل العراق ثابتة بـ 5,000 د.ع لكل المحافظات وتُضاف مرة واحدة على السلة الكاملة، مع متابعة الطلب حتى التسليم.'
+            },
+            duration: {
+                icon: 'fa-regular fa-clock text-amber-300',
+                title: 'مدة الشحن 15 - 25 يوم',
+                subtitle: 'تتبع مستمر للطلب',
+                body: 'تتراوح مدة وصول الطلبات عادةً بين 15 إلى 25 يوماً من تاريخ تثبيت الطلب، وقد تختلف قليلاً في مواسم الذروة والعطل الرسمية.'
+            },
+            noAccount: {
+                icon: 'fa-solid fa-shield-check text-emerald-300',
+                title: 'لا نحتاج حسابك',
+                subtitle: 'خصوصية وأمان كامل',
+                body: 'أبداً ما نطلب إيميلك أو باسورد حسابك في SHEIN؛ يكفي نسخ رابط مشاركة السلة ولصقه هنا أو إدخال السعر اليدوي.'
+            }
+        };
+
+        function openInfoPopup(key) {
+            const cfg = INFO_POPUPS[key];
+            if (!cfg) return;
+            const iconEl = document.getElementById('infoPopupIcon');
+            if (iconEl) iconEl.className = cfg.icon;
+            document.getElementById('infoPopupTitle').textContent = cfg.title;
+            document.getElementById('infoPopupSubtitle').textContent = cfg.subtitle;
+            document.getElementById('infoPopupBody').textContent = cfg.body;
+            openModal('infoPopupModal');
+        }
+
+        (function bindInfoPopups() {
+            const marquee = document.querySelector('.frost-marquee-shell');
+            if (marquee) {
+                marquee.classList.add('cursor-pointer');
+                marquee.addEventListener('click', () => openInfoPopup('christmas'));
+            }
+
+            const christmasBadge = document.querySelector('.pulse-badge:has(.fa-tree)');
+            if (christmasBadge) {
+                christmasBadge.classList.add('cursor-pointer');
+                christmasBadge.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openInfoPopup('christmas');
+                });
+            }
+
+            const trustCards = document.querySelectorAll('section.grid.grid-cols-2.sm\:grid-cols-4 > div');
+            const keys = ['shipping', 'delivery', 'duration', 'noAccount'];
+            trustCards.forEach((card, i) => {
+                const key = keys[i];
+                if (!key) return;
+                card.classList.add('cursor-pointer');
+                card.addEventListener('click', () => openInfoPopup(key));
+            });
+
+            const rateLabel = document.querySelector('label[for="cartUrlInput"]');
+            if (rateLabel && !document.getElementById('basketRateBtn')) {
+                const wrap = document.createElement('div');
+                wrap.className = 'flex items-center justify-between gap-2';
+                rateLabel.parentNode.insertBefore(wrap, rateLabel);
+                wrap.appendChild(rateLabel);
+                const btn = document.createElement('button');
+                btn.id = 'basketRateBtn';
+                btn.type = 'button';
+                btn.className = 'pulse-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-btn text-[11px] font-extrabold text-purple-100';
+                btn.innerHTML = '<i class="fa-solid fa-bag-shopping text-fuchsia-300"></i><span>سعرنا 1 سلة</span>';
+                btn.addEventListener('click', () => openInfoPopup('basket'));
+                wrap.appendChild(btn);
+            }
+        })();
+
         loadCustomerInfo();
         loadPricedCount();
         updateSavedBadge();
         recalcFromItems(0);
     </script>
-    <!-- ===== بداية كود النوافذ المنبثقة (Liquid Glass Pop-ups) ===== -->
-<style>
-  .info-chip-btn {
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .info-chip-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(139, 92, 246, 0.28);
-  }
-  .info-chip-btn:active {
-    transform: scale(0.96);
-  }
-
-  .ns-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(18, 10, 36, 0.58);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.25s ease, visibility 0.25s ease;
-  }
-  .ns-modal-backdrop.is-open {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .ns-modal-card {
-    width: 100%;
-    max-width: 390px;
-    border-radius: 24px;
-    padding: 24px 22px 20px;
-    text-align: center;
-    direction: rtl;
-    color: #fff;
-    background: linear-gradient(155deg, rgba(139, 92, 246, 0.28), rgba(30, 18, 60, 0.86));
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    transform: translateY(16px) scale(0.94);
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    position: relative;
-  }
-  .ns-modal-backdrop.is-open .ns-modal-card {
-    transform: translateY(0) scale(1);
-  }
-
-  .ns-modal-close {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .ns-modal-icon {
-    font-size: 38px;
-    margin-bottom: 10px;
-    display: inline-block;
-    filter: drop-shadow(0 6px 14px rgba(167, 139, 250, 0.45));
-  }
-  .ns-modal-title {
-    font-size: 1.2rem;
-    font-weight: 800;
-    margin: 0 0 10px;
-    color: #f5f3ff;
-  }
-  .ns-modal-body {
-    font-size: 0.94rem;
-    line-height: 1.75;
-    color: rgba(245, 243, 255, 0.9);
-    margin: 0 0 18px;
-  }
-  .ns-modal-ok {
-    width: 100%;
-    border: none;
-    border-radius: 14px;
-    padding: 11px 16px;
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #fff;
-    background: linear-gradient(135deg, #8b5cf6, #ec4899);
-    cursor: pointer;
-    box-shadow: 0 8px 20px rgba(139, 92, 246, 0.35);
-  }
-  .ns-modal-ok:active {
-    transform: scale(0.98);
-  }
-</style>
-
-<div id="nsInfoModal" class="ns-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="nsModalTitle">
-  <div class="ns-modal-card">
-    <button type="button" class="ns-modal-close" id="nsModalClose" aria-label="إغلاق">×</button>
-    <div class="ns-modal-icon" id="nsModalIcon">✨</div>
-    <h3 class="ns-modal-title" id="nsModalTitle"></h3>
-    <p class="ns-modal-body" id="nsModalBody"></p>
-    <button type="button" class="ns-modal-ok" id="nsModalOk">تمام، فهمت</button>
-  </div>
-</div>
-
-<script>
-(function () {
-  const INFO_POPUPS = {
-    christmas: {
-      icon: '🎄✨',
-      title: 'كل عام وأنتم بخير!',
-      body: 'بمناسبة موسم الكرسمس والسنة الجديدة، متجر نور الشمس يتمنى لكم سنة مليئة بالخير والفرح. جهزنا لكم أسهل طريقة لحساب سلة شي إن بأسعار شفافة وشحن مجاني بالكامل داخل العرض الحالي.'
-    },
-    basket1: {
-      icon: '🛍️',
-      title: 'سعرنا 1 سلة',
-      body: 'سواء چانت سلتك بيها قطعة وحدة أو عدة قطع، تنحسب كلها كـ سلة وحدة بسعر صرف واضح (1,450 د.ع للدولار) بدون ما ندفعك عمولات إضافية مخفية على كل قطعة منفصلة.'
-    },
-    freeShipping: {
-      icon: '✈️',
-      title: 'الشحن مجاني بالكامل',
-      body: 'ما تدفع أي أجور شحن دولي أو جمرك أو رسوم وزن إضافية! السعر اللي يطلعلك بالحاسبة يشمل الشحن الدولي لحد ما توصل طلبيتك للعراق، وتدفع فقط قيمة الطلب + توصيل المحافظة.'
-    },
-    delivery: {
-      icon: '🚚',
-      title: 'توصيل المحافظات (5,000 د.ع)',
-      body: 'توصيل ثابت بسعر 5,000 دينار عراقي فقط لكل محافظات العراق، يضاف مرة وحدة على إجمالي الطلب، والدفع متاح حسب الاتفاق عند تأكيد الطلب على الواتساب.'
-    },
-    shippingTime: {
-      icon: '⏱️',
-      title: 'مدة الشحن والتوصيل',
-      body: 'عادةً توصل الطلبات خلال 10 إلى 18 يوم عمل من تاريخ تثبيت الطلب (حسب تجهيز شي إن وحركة الشحن). نتابع طلبك خطوة بخطوة لحد ما يستلمه المندوب ويوصل لباب بيتك.'
-    },
-    noAccount: {
-      icon: '🔒',
-      title: 'لا نحتاج حسابك',
-      body: 'خصوصيتك وأمانك أهم شي عدنا: ما نطلب منك إيميلك أو باسورد حسابك في شي إن أبداً. كل اللي تحتاجه هو نسخ رابط مشاركة السلة فقط ولصقه هنا بالحاسبة.'
-    }
-  };
-
-  const modal = document.getElementById('nsInfoModal');
-  const iconEl = document.getElementById('nsModalIcon');
-  const titleEl = document.getElementById('nsModalTitle');
-  const bodyEl = document.getElementById('nsModalBody');
-  const closeBtn = document.getElementById('nsModalClose');
-  const okBtn = document.getElementById('nsModalOk');
-
-  function openInfoModal(key) {
-    const data = INFO_POPUPS[key];
-    if (!data || !modal) return;
-    iconEl.textContent = data.icon;
-    titleEl.textContent = data.title;
-    bodyEl.textContent = data.body;
-    modal.classList.add('is-open');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeInfoModal() {
-    if (!modal) return;
-    modal.classList.remove('is-open');
-    document.body.style.overflow = '';
-  }
-
-  closeBtn?.addEventListener('click', closeInfoModal);
-  okBtn?.addEventListener('click', closeInfoModal);
-  modal?.addEventListener('click', (e) => {
-    if (e.target === modal) closeInfoModal();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal?.classList.contains('is-open')) closeInfoModal();
-  });
-
-  const TEXT_MATCHERS = [
-    { key: 'christmas', re: /كرسمس|الكريسماس|christmas/i },
-    { key: 'basket1', re: /سعرنا\s*1\s*سله|سعرنا\s*1\s*سلة|1\s*سلة/i },
-    { key: 'freeShipping', re: /الشحن\s*مجاني|شحن\s*مجاني/i },
-    { key: 'delivery', re: /توصيل\s*المحافظات|المحافظات/i },
-    { key: 'shippingTime', re: /مدة\s*الشحن|مده\s*الشحن/i },
-    { key: 'noAccount', re: /لا\s*نحتاج\s*حسابك/i }
-  ];
-
-  document.querySelectorAll('[data-info]').forEach((el) => {
-    el.classList.add('info-chip-btn');
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      openInfoModal(el.getAttribute('data-info'));
-    });
-  });
-
-  document.querySelectorAll('button, a, span, div').forEach((el) => {
-    if (el.hasAttribute('data-info') || el.children.length > 2) return;
-    const text = (el.textContent || '').trim();
-    if (!text || text.length > 40) return;
-    const hit = TEXT_MATCHERS.find((m) => m.re.test(text));
-    if (hit) {
-      el.classList.add('info-chip-btn');
-      el.setAttribute('role', 'button');
-      el.setAttribute('tabindex', '0');
-      el.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        openInfoModal(hit.key);
-      });
-    }
-  });
-})();
-</script>
-<!-- ===== نهاية كود النوافذ المنبثقة ===== -->
 </body>
 </html>
 ```[cite: 10]
