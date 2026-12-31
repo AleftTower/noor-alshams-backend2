@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -23,7 +22,13 @@ if (!fs.existsSync(ORDERS_FILE)) {
     fs.writeFileSync(ORDERS_FILE, JSON.stringify({}, null, 2));
 }
 
-app.use(cors());
+app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+});
 app.use(express.json({ limit: '1mb' }));
 
 const publicDir = fs.existsSync(path.join(__dirname, 'public'))
@@ -53,6 +58,10 @@ function buildQuoteId() {
     const token = crypto.randomBytes(4).toString('hex').toUpperCase();
     return `Q-${token}`;
 }
+
+app.get('/health', (_req, res) => {
+    res.status(200).send('ok');
+});
 
 app.get('/api/stats', (_req, res) => {
     const stats = readJson(STATS_FILE, { pricedCount: 0 });
