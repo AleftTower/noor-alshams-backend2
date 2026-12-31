@@ -1,9 +1,13 @@
+'use strict';
+
 const express = require('express');
+const crypto = require('crypto');
 const { chromium } = require('playwright');
 
 const app = express();
 const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
 const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
+const STORE_NAME = (process.env.STORE_NAME || 'noor-al-shams').trim();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
@@ -41,19 +45,23 @@ function setCached(key, value) {
   }
 }
 
-function roundToStep(value, step = 1) {
+function roundUpToStep(value, step = 1) {
   const n = Number(value) || 0;
-  if (!step || step <= 1) return Math.round(n);
-  return Math.round(n / step) * step;
+  if (!step || step <= 1) return Math.ceil(n);
+  return Math.ceil(n / step) * step;
+}
+
+function generateQuoteId() {
+  return 'Q-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 }
 
 function extractGroupId(url = '') {
   try {
     const parsed = new URL(url);
-    const direct = parsed.searchParams.get('group_id');
+    const direct = parsed.searchParams.get('group_id') || parsed.searchParams.get('groupId');
     if (direct) return direct;
   } catch {}
-  const match = String(url || '').match(/[?&]group_id=([^&#]+)/i);
+  const match = String(url || '').match(/[?&]group_?id=([^&#]+)/i);
   return match ? decodeURIComponent(match[1]) : '';
 }
 
@@ -136,14 +144,14 @@ function normalizePriceToUsd(amount, currency = 'USD') {
 function extractPriceUsdFromNode(node) {
   const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
   const priceObjs = [
-    node?.retailPrice,
-    node?.retail_price,
     node?.salePrice,
     node?.sale_price,
     node?.currentPrice,
     node?.current_price,
     node?.showUnitPriceInfo?.price,
-    node?.priceData?.unitPrice?.price
+    node?.priceData?.unitPrice?.price,
+    node?.retailPrice,
+    node?.retail_price
   ].filter((p) => p && typeof p === 'object');
 
   for (const p of priceObjs) {
@@ -168,9 +176,9 @@ function extractPriceUsdFromNode(node) {
   }
 
   const directCandidates = [
-    node?.unit_price,
     node?.promotion_price,
     node?.promotionPrice,
+    node?.unit_price,
     offers?.price,
     node?.price
   ];
@@ -198,7 +206,9 @@ function extractOrigPriceUsdFromNode(node, currentUsd) {
     node?.originalPrice?.amount,
     node?.original_price,
     node?.linePrice?.amount,
-    node?.line_price
+    node?.line_price,
+    node?.retailPrice?.amount,
+    node?.retail_price
   ];
 
   for (const c of origCandidates) {
@@ -258,8 +268,11 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     node.size ||
     '';
 
-  const goodsId = node.goods_id || node.goodsId || node.sku_code || node.itemSku || '';
-  const looksLikeProduct = Boolean(name && extracted && (image || variant || goodsId));
+  const goodsId = node.goods_id || node.goodsId || node.id || '';
+  const sku = node.sku || node.sku_code || node.itemSku || node.skuCode || '';
+  const lowStock = node.lowStock ?? node.low_stock ?? null;
+  const available = node.available !== false && node.is_sold_out !== true;
+  const looksLikeProduct = Boolean(name && extracted && (image || variant || goodsId || sku));
 
   if (isCartContext && looksLikeProduct) {
     const rawQty = parseInt(node.quantity ?? node.qty ?? node.goods_num ?? 1, 10);
@@ -267,16 +280,18 @@ function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny =
     const origUsd = extractOrigPriceUsdFromNode(node, extracted.priceUsd);
 
     out.push({
-      id: String(goodsId || '').trim(),
+      id: String(goodsId || sku || '').trim(),
       goodsId: String(goodsId || '').trim(),
-      name: String(name).trim().slice(0, 180),
+      sku: String(sku || '').trim() || null,
+      name: String(name).trim().slice(0, 220),
       variant: String(variant || '').trim().slice(0, 120),
       attr: String(variant || '').trim().slice(0, 120),
       quantity: qty,
       priceUsd: extracted.priceUsd,
       origPriceUsd: origUsd,
       image: typeof image === 'string' ? image : '',
-      available: true,
+      available,
+      lowStock,
       _rawPrice: extracted.raw,
       _currency: extracted.currency,
       _priceSource: extracted.source
@@ -296,8 +311,8 @@ function dedupeItems(items) {
   const byKey = new Map();
 
   for (const item of items) {
-    const key = item.goodsId
-      ? `${item.goodsId}|${item.variant.toLowerCase()}`
+    const key = item.goodsId || item.sku
+      ? `${item.goodsId || item.sku}|${item.variant.toLowerCase()}`
       : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
 
     const existing = byKey.get(key);
@@ -311,7 +326,7 @@ function dedupeItems(items) {
     }
   }
 
-  return [...byKey.values()].map(({ _rawPrice, _currency, _priceSource, ...clean }) => clean);
+  return [...byKey.values()].map(({ goodsId, _rawPrice, _currency, _priceSource, ...clean }) => clean);
 }
 
 async function safeEvaluateDom(page, retries = 3) {
@@ -347,6 +362,7 @@ async function safeEvaluateDom(page, retries = 3) {
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
+    store: STORE_NAME,
     cacheSize: cache.size,
     proxyConfigured: false,
     priceMarkup: PRICE_MARKUP,
@@ -450,9 +466,7 @@ app.post('/scrape', async (req, res) => {
         } else {
           collectCartItemsFromJson(json, fallbackJsonCandidates, 0, reqUrl, false);
         }
-      } catch {
-        // تجاهل الاستجابات غير القابلة للتحليل كـ JSON
-      }
+      } catch {}
     });
 
     let targetUrl = requestedGroupId ? buildKwCartUrl(requestedGroupId) : url;
@@ -474,6 +488,8 @@ app.post('/scrape', async (req, res) => {
       await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(3000);
       resolvedUrl = page.url();
+    } else if (resolvedGroupId) {
+      targetUrl = buildKwCartUrl(resolvedGroupId);
     }
 
     const domData = await safeEvaluateDom(page);
@@ -512,15 +528,16 @@ app.post('/scrape', async (req, res) => {
     const items = baseItems.map((item) => {
       const usd = Number((item.priceUsd * PRICE_MARKUP).toFixed(2));
       const origUsd = item.origPriceUsd ? Number((item.origPriceUsd * PRICE_MARKUP).toFixed(2)) : null;
-      const iqd = roundToStep(usd * EXCHANGE_RATE, ROUND_ITEM_TO);
-      const iqdBefore = origUsd && origUsd > usd ? roundToStep(origUsd * EXCHANGE_RATE, ROUND_ITEM_TO) : null;
+      const iqd = roundUpToStep(usd * EXCHANGE_RATE, ROUND_ITEM_TO);
+      const iqdBefore = origUsd && origUsd > usd ? roundUpToStep(origUsd * EXCHANGE_RATE, ROUND_ITEM_TO) : null;
       const discount = origUsd && origUsd > usd ? Math.round(((origUsd - usd) / origUsd) * 100) : 0;
 
       return {
-        id: item.id,
+        id: item.id || null,
+        sku: item.sku || null,
         name: item.name,
-        variant: item.variant,
-        attr: item.attr,
+        attr: item.attr || item.variant || '',
+        variant: item.variant || item.attr || '',
         image: item.image,
         url: item.id ? `https://m.shein.com/ar/item-p-${item.id}.html` : '',
         localPrice: `$${usd}`,
@@ -530,6 +547,7 @@ app.post('/scrape', async (req, res) => {
         iqdBefore,
         discount,
         available: item.available !== false,
+        lowStock: item.lowStock ?? null,
         quantity: item.quantity
       };
     });
@@ -537,14 +555,19 @@ app.post('/scrape', async (req, res) => {
     const totalUsd = Number(
       items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
     );
-    const totalIqd = roundToStep(totalUsd * EXCHANGE_RATE, ROUND_TOTAL_TO);
+    const totalIqd = roundUpToStep(totalUsd * EXCHANGE_RATE, ROUND_TOTAL_TO);
 
     const payload = {
       success: true,
+      store: STORE_NAME,
+      quoteId: generateQuoteId(),
+      createdAt: new Date().toISOString(),
       groupId: resolvedGroupId,
       cartUrl: targetUrl,
       sharedLink,
       resolvedUrl,
+      items,
+      availableCount: items.filter((i) => i.available !== false).length,
       totalUsd,
       totalIqd,
       rate: EXCHANGE_RATE,
@@ -552,7 +575,7 @@ app.post('/scrape', async (req, res) => {
       roundTo: ROUND_ITEM_TO,
       totalRoundTo: ROUND_TOTAL_TO,
       markup: PRICE_MARKUP,
-      items
+      summaryToken: crypto.randomBytes(16).toString('base64url')
     };
     console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd, totalIqd });
     setCached(cacheKey, payload);
