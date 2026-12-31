@@ -522,7 +522,7 @@
 
                     <div class="text-center space-y-2.5 pt-1">
                         <div class="flex flex-wrap items-center justify-center gap-2">
-                            <div class="pulse-badge inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100">
+                            <div onclick="openInfoPopup('christmas')" class="pulse-badge inline-flex items-center gap-2 px-3.5 py-1 rounded-full liquid-btn text-xs font-bold text-purple-100 cursor-pointer">
                                 <i class="fa-solid fa-tree text-emerald-300"></i>
                                 عروض الكرسمس
                             </div>
@@ -532,7 +532,7 @@
                             الصقي رابط مشاركة السلة من تطبيق SHEIN لحساب السعر النهائي بسعر صرف <strong class="text-white">1,450</strong> د.ع.
                         </p>
                         <div class="pt-1 flex justify-end sm:justify-center">
-                            <div class="pulse-badge inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-300/35 text-xs font-extrabold text-fuchsia-100 shadow-lg">
+                            <div onclick="openInfoPopup('recentPriced')" class="pulse-badge inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-300/35 text-xs font-extrabold text-fuchsia-100 shadow-lg cursor-pointer">
                                 <i class="fa-solid fa-fire text-amber-300"></i>
                                 <span>سعّرنا <strong id="pricedCountBadge" class="text-white">0</strong> سلة مؤخراً</span>
                             </div>
@@ -540,7 +540,13 @@
                     </div>
 
                     <div class="space-y-2.5">
-                        <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
+                            <button type="button" onclick="openInfoPopup('basket')" class="pulse-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-btn text-[11px] font-extrabold text-purple-100 cursor-pointer">
+                                <i class="fa-solid fa-bag-shopping text-fuchsia-300"></i>
+                                <span>سعرنا 1 سلة</span>
+                            </button>
+                        </div>
                         <div class="flex flex-col sm:flex-row gap-2.5">
                             <input id="cartUrlInput" type="text" dir="ltr" placeholder="https://onelink.shein.com/..."
                                 onpaste="handleAutoPaste(event)"
@@ -588,22 +594,22 @@
 
                 <!-- Trust Badges -->
                 <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 fade-stagger" style="animation-delay:0.22s">
-                    <div class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                    <div onclick="openInfoPopup('shipping')" class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1 cursor-pointer">
                         <i class="fa-solid fa-truck-fast text-sky-300 text-lg"></i>
                         <p class="text-xs font-extrabold text-white">الشحن مجاني بالكامل</p>
                         <p class="text-[11px] text-purple-200/75">بدون عمولات إضافية</p>
                     </div>
-                    <div class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                    <div onclick="openInfoPopup('delivery')" class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1 cursor-pointer">
                         <i class="fa-solid fa-location-dot text-rose-300 text-lg"></i>
                         <p class="text-xs font-extrabold text-white">توصيل المحافظات 5 آلاف</p>
                         <p class="text-[11px] text-purple-200/75">لكافة محافظات العراق</p>
                     </div>
-                    <div class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                    <div onclick="openInfoPopup('duration')" class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1 cursor-pointer">
                         <i class="fa-regular fa-clock text-amber-300 text-lg"></i>
                         <p class="text-xs font-extrabold text-white">مدة الشحن 15 - 25 يوم</p>
                         <p class="text-[11px] text-purple-200/75">تتبع مستمر للطلب</p>
                     </div>
-                    <div class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1">
+                    <div onclick="openInfoPopup('noAccount')" class="pulse-badge liquid-card rounded-2xl p-3.5 text-center space-y-1 cursor-pointer">
                         <i class="fa-solid fa-shield-check text-emerald-300 text-lg"></i>
                         <p class="text-xs font-extrabold text-white">لا نحتاج حسابك</p>
                         <p class="text-[11px] text-purple-200/75">ولا كلمة المرور</p>
@@ -981,7 +987,7 @@
         </div>
     </div>
 
-<!-- Info Chip Details Modal (Liquid Glass) -->
+    <!-- Info Chip Details Modal (Liquid Glass) -->
     <div id="infoPopupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
         <div class="modal-panel relative rounded-[28px] max-w-sm w-full p-6 pt-8 text-center space-y-4 border border-purple-300/35 shadow-[0_24px_60px_rgba(88,28,135,0.55)]"
              style="background: linear-gradient(155deg, rgba(109, 40, 217, 0.55), rgba(22, 13, 46, 0.92)); backdrop-filter: blur(22px) saturate(165%);">
@@ -1818,12 +1824,18 @@
             window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
         }
 
-const INFO_POPUPS = {
+        const INFO_POPUPS = {
             christmas: {
                 icon: 'fa-solid fa-tree text-emerald-300',
                 title: 'كل عام وأنتم بخير 🎄',
                 subtitle: 'عروض الكرسمس • Noor Al-Shams Store',
                 body: 'كل عام وأنتم بخير وسنة مليئة بالخير والفرح! استمتعوا بعروض الكرسمس وحساب سلة SHEIN بسعر صرف ثابت 1,450 د.ع وشحن دولي مجاني بالكامل.'
+            },
+            recentPriced: {
+                icon: 'fa-solid fa-fire text-amber-300',
+                title: 'سعّرنا سلة مؤخراً',
+                subtitle: 'نشاط الحسابات المباشر',
+                body: 'يعرض هذا العداد عدد السلال التي تم تسعيرها مؤخراً في المتجر، وكل سلة تُحسب لحظياً على سعر صرف 1,450 د.ع مع توصيل 5,000 د.ع.'
             },
             basket: {
                 icon: 'fa-solid fa-bag-shopping text-fuchsia-300',
@@ -1868,44 +1880,11 @@ const INFO_POPUPS = {
             openModal('infoPopupModal');
         }
 
-        (function bindInfoPopups() {
+        (function bindMarqueeChristmasPopup() {
             const marquee = document.querySelector('.frost-marquee-shell');
             if (marquee) {
                 marquee.classList.add('cursor-pointer');
                 marquee.addEventListener('click', () => openInfoPopup('christmas'));
-            }
-
-            const christmasBadge = document.querySelector('.pulse-badge:has(.fa-tree)');
-            if (christmasBadge) {
-                christmasBadge.classList.add('cursor-pointer');
-                christmasBadge.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    openInfoPopup('christmas');
-                });
-            }
-
-            const trustCards = document.querySelectorAll('section.grid.grid-cols-2.sm\:grid-cols-4 > div');
-            const keys = ['shipping', 'delivery', 'duration', 'noAccount'];
-            trustCards.forEach((card, i) => {
-                const key = keys[i];
-                if (!key) return;
-                card.classList.add('cursor-pointer');
-                card.addEventListener('click', () => openInfoPopup(key));
-            });
-
-            const rateLabel = document.querySelector('label[for="cartUrlInput"]');
-            if (rateLabel && !document.getElementById('basketRateBtn')) {
-                const wrap = document.createElement('div');
-                wrap.className = 'flex items-center justify-between gap-2';
-                rateLabel.parentNode.insertBefore(wrap, rateLabel);
-                wrap.appendChild(rateLabel);
-                const btn = document.createElement('button');
-                btn.id = 'basketRateBtn';
-                btn.type = 'button';
-                btn.className = 'pulse-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-btn text-[11px] font-extrabold text-purple-100';
-                btn.innerHTML = '<i class="fa-solid fa-bag-shopping text-fuchsia-300"></i><span>سعرنا 1 سلة</span>';
-                btn.addEventListener('click', () => openInfoPopup('basket'));
-                wrap.appendChild(btn);
             }
         })();
 
