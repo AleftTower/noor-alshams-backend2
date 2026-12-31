@@ -14,7 +14,7 @@ const CACHE_TTL_MS = Number.isFinite(Number(process.env.CACHE_TTL_MS))
 const MAX_CACHE_ENTRIES = 500;
 const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const ROUND_ITEM_TO = Number(process.env.ROUND_ITEM_TO || 50);
-const ROUND_TOTAL_TO = Number(process.env.ROUND_TOTAL_TO || 1000);
+const ROUND_TOTAL_TO = Number(process.env.ROUND_TOTAL_TO || 500);
 
 function resolvePriceMarkup() {
   const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1');
@@ -94,14 +94,12 @@ async function resolveForcedMobileCartUrl(page, originalUrl, hints = []) {
     if (gid) return { groupId: gid, cartUrl: forceMobileKwCartUrl(gid) };
   }
 
-  // احتياط: البحث عن group_id داخل HTML الصفحة الحالية بعد التحويل
   try {
     const html = await page.content();
     const gid = extractGroupId(html);
     if (gid) return { groupId: gid, cartUrl: forceMobileKwCartUrl(gid) };
   } catch {}
 
-  // تحويل أي دومين shein إلى m.shein.com إذا تعذر استخراج group_id
   try {
     const u = new URL(page.url() || originalUrl);
     u.hostname = 'm.shein.com';
