@@ -1,184 +1,173 @@
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
-const crypto = require('crypto');
+const { scrapeSheinCart, calculatePricing } = require('./worker');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const REQUEST_TIMEOUT_MS = 90000;
+const DELIVERY_IQD = 5000;
 
-const WORKER_URL = (process.env.WORKER_URL || 'http://127.0.0.1:8080').trim().replace(/\/+$/, '');
-const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
-const EXCHANGE_RATE = Number(process.env.EXCHANGE_RATE || 1450);
-const DELIVERY_FEE_IQD = Number(process.env.DELIVERY_FEE_IQD || 5000);
-const API_CACHE_TTL_MS = 5 * 60 * 1000;
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false }));
 
-app.use(express.json({ limit: '512kb' }));
-
-// كاش خفيف بالذاكرة للطلبات والإحصائيات
-const calcCache = new Map();
-const ordersStore = new Map();
-let pricedCount = Number(process.env.INITIAL_PRICED_COUNT || 0);
-
-function isValidSheinUrl(rawUrl) {
-  try {
-    const u = new URL(String(rawUrl || '').trim());
-    if (!/^https?:$/.test(u.protocol)) return false;
-    return /(?:^|\.)shein\.com$|^(?:onelink\.shein\.com|shein\.top|api-shein\.shein\.com)$/i.test(u.hostname);
-  } catch {
-    return false;
-  }
+// خدمة ملفات الواجهة الأمامية إذا كانت موجودة في public أو الجذر
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+} else {
+  app.use(express.static(__dirname));
 }
 
-function getCache(key) {
-  const hit = calcCache.get(key);
-  if (!hit) return null;
-  if (Date.now() > hit.expiresAt) {
-    calcCache.delete(key);
-    return null;
-  }
-  return hit.data;
-}
-
-function setCache(key, data) {
-  calcCache.set(key, { data, expiresAt: Date.now() + API_CACHE_TTL_MS });
-  if (calcCache.size > 400) {
-    const firstKey = calcCache.keys().next().value;
-    calcCache.delete(firstKey);
-  }
-}
-
-// فحص صحة الـ API والـ Worker
-app.get('/api/health', async (_req, res) => {
-  try {
-    const r = await fetch(`${WORKER_URL}/health`, { signal: AbortSignal.timeout(5000) });
-    const workerHealth = await r.json().catch(() => ({}));
-    res.json({
-      ok: true,
-      workerUrl: WORKER_URL,
-      exchangeRate: EXCHANGE_RATE,
-      deliveryFeeIqd: DELIVERY_FEE_IQD,
-      workerHealth
-    });
-  } catch (err) {
-    res.status(503).json({ ok: false, workerUrl: WORKER_URL, error: err?.message || 'Worker unreachable' });
-  }
+// فحص صحة السيرفر لـ Railway
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    store: 'Noor Al-Shams Store',
+    handle: '@noor.store102',
+    rate: 1450,
+    deliveryIqd: DELIVERY_IQD,
+    timestamp: new Date().toISOString(),
+  });
 });
 
-// الإحصائيات (مطابقة لـ index.html)
-app.get('/api/stats', (_req, res) => {
-  res.json({ pricedCount });
-});
-
-app.post('/api/stats/increment', (_req, res) => {
-  pricedCount += 1;
-  res.json({ pricedCount });
-});
-
-// API الرئيسي لحساب السلة
-app.post('/api/calculate', async (req, res) => {
-  const url = String(req.body?.url || '').trim();
-  const mode = ['retail', 'sale', 'app_approx'].includes(req.body?.mode) ? req.body.mode : 'retail';
-  const customMarkup = Number.parseFloat(req.body?.markup);
-
-  if (!url || !isValidSheinUrl(url)) {
-    return res.status(400).json({
-      success: false,
-      code: 'INVALID_URL',
-      error: 'ضع رابط مشاركة سلة SHEIN صحيح.'
-    });
-  }
-
-  const cacheKey = `${url}|${mode}|${Number.isFinite(customMarkup) ? customMarkup : 'default'}`;
-  const cached = getCache(cacheKey);
-  if (cached) {
-    return res.json({ ...cached, cached: true });
-  }
+// قراءة سلة SHEIN وحساب الأسعار
+app.post('/api/quote', async (req, res) => {
+  req.setTimeout(REQUEST_TIMEOUT_MS);
+  res.setTimeout(REQUEST_TIMEOUT_MS);
 
   try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (WORKER_TOKEN) headers['x-worker-token'] = WORKER_TOKEN;
+    const rawUrl =
+      req.body?.url ||
+      req.body?.cartUrl ||
+      req.body?.sharedLink ||
+      req.body?.link ||
+      '';
 
-    const workerRes = await fetch(`${WORKER_URL}/scrape`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(60000)
-    });
-
-    const workerData = await workerRes.json().catch(() => ({}));
-    if (!workerRes.ok || !workerData.success || !Array.isArray(workerData.items)) {
-      return res.status(workerRes.status || 422).json({
-        success: false,
-        code: workerData.code || 'SCRAPE_FAILED',
-        resolvedUrl: workerData.resolvedUrl || '',
-        error: workerData.error || 'تعذر استخراج السلة.'
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+      return res.status(400).json({
+        ok: false,
+        error: 'يرجى لصق رابط مشاركة سلة SHEIN أولاً.',
       });
     }
 
-    const factor =
-      Number.isFinite(customMarkup) && customMarkup > 0.5 && customMarkup <= 2
-        ? customMarkup
-        : mode === 'app_approx'
-          ? 1.05
-          : 1;
-
-    const items = workerData.items.map((item) => {
-      const baseUsd = Number(item.priceUsd) || 0;
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      const priceUsd = Number((baseUsd * factor).toFixed(2));
-      const lineIqd = Math.round(priceUsd * qty * EXCHANGE_RATE);
-      return {
-        ...item,
-        quantity: qty,
-        priceUsd,
-        lineIqd
-      };
+    const quote = await scrapeSheinCart(rawUrl.trim());
+    return res.status(200).json({
+      ok: true,
+      store: 'Noor Al-Shams Store',
+      handle: '@noor.store102',
+      ...quote,
     });
-
-    const totalUsd = Number(
-      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
-    );
-    const subtotalIqd = Math.round(totalUsd * EXCHANGE_RATE);
-    const grandTotalIqd = items.length ? subtotalIqd + DELIVERY_FEE_IQD : 0;
-
-    const payload = {
-      success: true,
-      mode,
-      markup: factor,
-      exchangeRate: EXCHANGE_RATE,
-      deliveryFeeIqd: DELIVERY_FEE_IQD,
-      resolvedUrl: workerData.resolvedUrl || url,
-      totalUsd,
-      subtotalIqd,
-      grandTotalIqd,
-      items
-    };
-
-    setCache(cacheKey, payload);
-    return res.json(payload);
   } catch (err) {
-    return res.status(502).json({
-      success: false,
-      code: 'WORKER_TIMEOUT',
-      error: 'انتهت مهلة الاتصال بخدمة جلب السلة.',
-      detail: err?.message || String(err)
+    console.error('[/api/quote] Error:', err && err.message ? err.message : err);
+    return res.status(500).json({
+      ok: false,
+      error: 'تعذر قراءة سلة SHEIN حالياً، جرّب رابط مشاركة جديد من التطبيق.',
+      details: err && err.message ? err.message : 'Unknown error',
     });
   }
 });
 
-// حفظ رابط طلب سريع (مطابقة لـ createOrderLink في index.html)
-app.post('/api/orders', (req, res) => {
-  const order = req.body || {};
-  const code = String(order.code || `Q-${crypto.randomBytes(3).toString('hex').toUpperCase()}`);
-  ordersStore.set(code, { ...order, code, savedAt: new Date().toISOString() });
-  const origin = `${req.protocol}://${req.get('host')}`;
-  res.json({ ok: true, code, url: `${origin}/api/orders/${encodeURIComponent(code)}` });
+// إعادة حساب فورية بعد حذف قطعة أو تعديل الكمية من الواجهة
+app.post('/api/recalculate', (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    const pricing = calculatePricing(items);
+
+    return res.status(200).json({
+      ok: true,
+      ...pricing,
+    });
+  } catch (err) {
+    console.error('[/api/recalculate] Error:', err && err.message ? err.message : err);
+    return res.status(400).json({
+      ok: false,
+      error: 'تعذر إعادة حساب السلة.',
+    });
+  }
 });
 
-app.get('/api/orders/:code', (req, res) => {
-  const order = ordersStore.get(req.params.code);
-  if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
-  res.json({ ok: true, order });
+// توليد نص طلب واتساب مرتب مع التحقق من رقم الهاتف (11 رقماً)
+app.post('/api/order-message', (req, res) => {
+  const {
+    customerName = '',
+    phone = '',
+    governorate = '',
+    address = '',
+    sharedLink = '',
+    cartUrl = '',
+    items = [],
+    totalUsd = 0,
+    totalIqd = 0,
+    deliveryIqd = DELIVERY_IQD,
+  } = req.body || {};
+
+  const cleanPhone = String(phone).replace(/\D/g, '');
+  if (cleanPhone.length !== 11) {
+    return res.status(400).json({
+      ok: false,
+      error: 'رقم الهاتف يجب أن يتكون من 11 رقماً.',
+    });
+  }
+
+  const finalDelivery = Number(deliveryIqd) || DELIVERY_IQD;
+  const itemsTotalIqd = Number(totalIqd) || 0;
+  const grandTotalIqd = itemsTotalIqd + finalDelivery;
+
+  const lines = [
+    'طلب جديد — Noor Al-Shams Store (@noor.store102)',
+    customerName ? `الاسم: ${customerName}` : null,
+    `الهاتف: ${cleanPhone}`,
+    governorate ? `المحافظة: ${governorate}` : null,
+    address ? `العنوان: ${address}` : null,
+    `عدد القطع: ${Array.isArray(items) ? items.length : 0}`,
+    `المجموع بالدولار: $${Number(totalUsd || 0).toFixed(2)}`,
+    `سعر الأغراض: ${itemsTotalIqd.toLocaleString('en-US')} د.ع (شحن دولي مجاني)`,
+    `التوصيل: ${finalDelivery.toLocaleString('en-US')} د.ع`,
+    `الإجمالي النهائي: ${grandTotalIqd.toLocaleString('en-US')} د.ع`,
+    sharedLink ? `رابط المشاركة: ${sharedLink}` : null,
+    cartUrl ? `رابط السلة: ${cartUrl}` : null,
+  ].filter(Boolean);
+
+  return res.status(200).json({
+    ok: true,
+    phone: cleanPhone,
+    grandTotalIqd,
+    message: lines.join('\n'),
+  });
 });
 
-app.listen(PORT, () => {
-  console.log(`API server running on port ${PORT} -> worker: ${WORKER_URL}`);
+//Fallback للواجهة إذا وُجد index.html
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+
+  const indexInPublic = path.join(publicDir, 'index.html');
+  const indexInRoot = path.join(__dirname, 'index.html');
+
+  if (fs.existsSync(indexInPublic)) {
+    return res.sendFile(indexInPublic);
+  }
+  if (fs.existsSync(indexInRoot)) {
+    return res.sendFile(indexInRoot);
+  }
+  return next();
 });
+
+// معالج أخطاء عام
+app.use((err, _req, res, _next) => {
+  console.error('[server] Unhandled error:', err && err.message ? err.message : err);
+  res.status(500).json({
+    ok: false,
+    error: 'حدث خطأ غير متوقع في السيرفر.',
+  });
+});
+
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Noor Al-Shams Store server listening on port ${PORT}`);
+});
+
+server.requestTimeout = REQUEST_TIMEOUT_MS;
+server.headersTimeout = REQUEST_TIMEOUT_MS + 5000;
