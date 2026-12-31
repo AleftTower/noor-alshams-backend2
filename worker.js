@@ -1,250 +1,528 @@
 'use strict';
 
-const { chromium, devices } = require('playwright');
+const express = require('express');
+const { chromium } = require('playwright');
 
-const RATE = 1450;
+const app = express();
+const PORT = process.env.PORT || process.env.WORKER_PORT || 4000;
+const WORKER_TOKEN = (process.env.WORKER_TOKEN || '').trim();
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 500;
+const RATE = Number(process.env.EXCHANGE_RATE || 1450);
 const ROUND_TO = 50;
 const TOTAL_ROUND_TO = 1000;
-const DELIVERY_IQD = 5000;
-const DEFAULT_TIMEOUT = 45000;
 
 const roundUpTo = (value, step) => Math.ceil(value / step) * step;
 
-function extractSheinUrl(rawInput) {
-  const text = String(rawInput || '').trim();
-  const match = text.match(/https?:\/\/[^\s"'<>]+/i);
-  return match ? match[0] : text;
+function resolvePriceMarkup() {
+  const raw = Number.parseFloat(process.env.PRICE_MARKUP || '1');
+  if (!Number.isFinite(raw) || raw <= 0.5 || raw > 2) return 1;
+  return Number(raw.toFixed(4));
 }
 
-function extractGroupId(inputUrl) {
-  try {
-    const u = new URL(inputUrl);
-    return (
-      u.searchParams.get('group_id') ||
-      u.searchParams.get('groupId') ||
-      null
-    );
-  } catch {
+const PRICE_MARKUP = resolvePriceMarkup();
+
+app.use(express.json({ limit: '512kb' }));
+
+const cache = new Map();
+let browserPromise = null;
+
+function getCached(key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    cache.delete(key);
     return null;
   }
+  return entry.value;
 }
 
-function buildMobileCartUrl(groupId, fallbackUrl) {
-  if (groupId) {
-    return `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&local_country=KW&cart_share=1`;
+function setCached(key, value) {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    cache.delete(cache.keys().next().value);
   }
-  return String(fallbackUrl || '').replace(
-    /^https?:\/\/(www\.|ar\.)?shein\.com/i,
-    'https://m.shein.com'
+}
+
+async function getBrowser() {
+  if (!browserPromise) {
+    const launchOptions = {
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-blink-features=AutomationControlled'
+      ]
+    };
+
+    console.log('[worker] launching chromium...');
+    browserPromise = chromium.launch(launchOptions).catch((err) => {
+      browserPromise = null;
+      console.error('[worker] chromium launch failed:', err?.message || err);
+      throw err;
+    });
+  }
+  return browserPromise;
+}
+
+function extractGroupIdFromUrl(inputUrl = '') {
+  try {
+    const u = new URL(inputUrl);
+    return u.searchParams.get('group_id') || u.searchParams.get('groupId') || '';
+  } catch {
+    const m = String(inputUrl).match(/[?&]group_?id=([^&]+)/i);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+}
+
+function buildKwCartUrl(groupId) {
+  return `https://m.shein.com/ar/cart/share/landing?group_id=${encodeURIComponent(groupId)}&local_country=KW&cart_share=1`;
+}
+
+function parsePrice(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 && raw < 50000 ? Number(raw.toFixed(2)) : null;
+  }
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/,/g, '').trim();
+  const match = cleaned.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
+  if (!match) return null;
+  const val = parseFloat(match[1]);
+  return Number.isFinite(val) && val > 0 && val < 50000 ? Number(val.toFixed(2)) : null;
+}
+
+function detectCurrencyFromPriceObj(priceObj, node, fallback = 'USD') {
+  const symbolText = [
+    priceObj?.currency,
+    priceObj?.amountWithSymbol,
+    node?.currency,
+    node?.currency_code,
+    node?.currencyCode,
+    node?.priceCurrency
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toUpperCase();
+
+  if (/\bKD\b|KWD|د\.ك/i.test(symbolText)) return 'KWD';
+  if (/\bSR\b|SAR|ر\.س/i.test(symbolText)) return 'SAR';
+  if (/\bAED\b|د\.إ/i.test(symbolText)) return 'AED';
+  if (/\bQAR\b|ر\.ق/i.test(symbolText)) return 'QAR';
+  if (/\bBHD\b|د\.ب/i.test(symbolText)) return 'BHD';
+  if (/US\$|\bUSD\b|\$/i.test(symbolText)) return 'USD';
+  return fallback;
+}
+
+function normalizePriceToUsd(amount, currency = 'USD') {
+  const code = String(currency || 'USD').toUpperCase().trim();
+  const rates = {
+    USD: 1,
+    KWD: 3.25,
+    KD: 3.25,
+    SAR: 0.266,
+    AED: 0.272,
+    QAR: 0.274,
+    BHD: 2.65
+  };
+  const factor = rates[code] ?? 1;
+  return Number((amount * factor).toFixed(2));
+}
+
+function extractPriceUsdFromNode(node) {
+  const offers = Array.isArray(node?.offers) ? node.offers[0] : node?.offers;
+  const priceObjs = [
+    node?.salePrice,
+    node?.sale_price,
+    node?.currentPrice,
+    node?.current_price,
+    node?.showUnitPriceInfo?.price,
+    node?.priceData?.unitPrice?.price,
+    node?.retailPrice,
+    node?.retail_price
+  ].filter((p) => p && typeof p === 'object');
+
+  for (const p of priceObjs) {
+    const usdAmount = parsePrice(p.usdAmount ?? p.usd_amount ?? p.usdAmountWithSymbol);
+    const amt = parsePrice(p.amount ?? p.value ?? p.price);
+    const cur = detectCurrencyFromPriceObj(p, node, 'USD');
+
+    if (usdAmount !== null) {
+      return { priceUsd: usdAmount, raw: amt ?? usdAmount, currency: 'USD', source: 'usdAmount' };
+    }
+    if (cur === 'USD' && amt !== null) {
+      return { priceUsd: amt, raw: amt, currency: 'USD', source: 'shein_usd_amount' };
+    }
+    if (amt !== null) {
+      return {
+        priceUsd: normalizePriceToUsd(amt, cur),
+        raw: amt,
+        currency: cur,
+        source: 'normalized_local'
+      };
+    }
+  }
+
+  const directCandidates = [
+    node?.promotion_price,
+    node?.promotionPrice,
+    node?.unit_price,
+    offers?.price,
+    node?.price
+  ];
+
+  for (const c of directCandidates) {
+    const amt = parsePrice(c);
+    if (amt !== null) {
+      const cur = detectCurrencyFromPriceObj(null, node, 'USD');
+      return {
+        priceUsd: cur === 'USD' ? amt : normalizePriceToUsd(amt, cur),
+        raw: amt,
+        currency: cur,
+        source: 'direct'
+      };
+    }
+  }
+
+  return null;
+}
+
+function isRecommendationKey(key = '') {
+  return /recommend|similar|related|guess|may_?like|hot_?sale|upsell|cross_?sell|you_may/i.test(
+    String(key)
   );
 }
 
-function calculatePricing(rawItems) {
-  let totalUsd = 0;
+function collectCartItemsFromJson(node, out, depth = 0, pathKey = '', allowAny = false) {
+  if (!node || depth > 10 || out.length >= 30) return;
 
-  const items = rawItems.map((item) => {
-    const usd = Number(item.usd) || 0;
-    const qty = Math.max(1, Number(item.qty) || 1);
-    const usdBefore = item.usdBefore ? Number(item.usdBefore) : null;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectCartItemsFromJson(item, out, depth + 1, pathKey, allowAny);
+    }
+    return;
+  }
+  if (typeof node !== 'object') return;
 
-    totalUsd += usd * qty;
+  const isCartContext =
+    allowAny || /cart|share|bag|goods_?list|item_?list|order_?goods|sku_?list/i.test(pathKey);
 
-    const iqd = roundUpTo(usd * RATE, ROUND_TO);
-    const iqdBefore =
-      usdBefore && usdBefore > usd
-        ? roundUpTo(usdBefore * RATE, ROUND_TO)
-        : null;
-    const discount =
-      usdBefore && usdBefore > usd
-        ? Math.round(((usdBefore - usd) / usdBefore) * 100)
-        : 0;
+  const name =
+    node.name ||
+    node.goods_name ||
+    node.goodsName ||
+    node.title ||
+    node.product_name ||
+    '';
 
-    return {
-      id: item.id || null,
-      sku: item.sku || null,
-      name: item.name || 'قطعة SHEIN',
-      attr: item.attr || '',
-      image: item.image || null,
-      url: item.id ? `https://m.shein.com/ar/item-p-${item.id}.html` : item.url || null,
-      localPrice: `$${usd}`,
-      usd,
-      qty,
-      iqd,
-      iqdBefore,
-      discount,
-      available: item.available !== false,
-      lowStock: item.lowStock || null,
-    };
-  });
+  const image =
+    node.image ||
+    node.goods_img ||
+    node.goodsImg ||
+    node.goods_thumb ||
+    node.mainImage ||
+    node.thumbnail ||
+    (Array.isArray(node.images) ? node.images[0] : '');
 
-  const totalIqd = roundUpTo(totalUsd * RATE, TOTAL_ROUND_TO);
+  const extracted = extractPriceUsdFromNode(node);
 
-  return {
-    items,
-    availableCount: items.filter((i) => i.available).length,
-    totalUsd: Number(totalUsd.toFixed(2)),
-    totalIqd,
-    deliveryIqd: DELIVERY_IQD,
-    grandTotalIqd: totalIqd + DELIVERY_IQD,
-    rate: RATE,
-    roundTo: ROUND_TO,
-    totalRoundTo: TOTAL_ROUND_TO,
-  };
-}
+  const variant =
+    node.variant ||
+    node.goodsAttr ||
+    node.attr_value ||
+    node.sale_attr ||
+    node.color_name ||
+    node.size ||
+    '';
 
-async function scrapeSheinCart(rawInput) {
-  const sharedLink = extractSheinUrl(rawInput);
+  const goodsId = node.goods_id || node.goodsId || node.sku_code || node.itemSku || '';
+  const looksLikeProduct = Boolean(name && extracted && (image || variant || goodsId));
 
-  if (!sharedLink || !/^https?:\/\//i.test(sharedLink)) {
-    throw new Error('رابط سلة SHEIN غير صالح.');
+  if (isCartContext && looksLikeProduct) {
+    const rawQty = parseInt(node.quantity ?? node.qty ?? node.goods_num ?? 1, 10);
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.min(rawQty, 50) : 1;
+
+    out.push({
+      goodsId: String(goodsId || '').trim(),
+      name: String(name).trim().slice(0, 140),
+      variant: String(variant || '').trim().slice(0, 80),
+      quantity: qty,
+      priceUsd: extracted.priceUsd,
+      image: typeof image === 'string' ? image : '',
+      _rawPrice: extracted.raw,
+      _currency: extracted.currency,
+      _priceSource: extracted.source
+    });
   }
 
-  const browser = await chromium.launch({
-    headless: true,
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-gpu',
-    ],
+  for (const [k, val] of Object.entries(node)) {
+    if (isRecommendationKey(k)) continue;
+    if (val && typeof val === 'object') {
+      const nextKey = pathKey ? `${pathKey}.${k}` : k;
+      collectCartItemsFromJson(val, out, depth + 1, nextKey, allowAny);
+    }
+  }
+}
+
+function dedupeItems(items) {
+  const byKey = new Map();
+
+  for (const item of items) {
+    const key = item.goodsId
+      ? `${item.goodsId}|${item.variant.toLowerCase()}`
+      : `${item.name.toLowerCase()}|${item.variant.toLowerCase()}|${item.image}`;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, item);
+      continue;
+    }
+
+    if (existing._priceSource !== 'usdAmount' && item._priceSource === 'usdAmount') {
+      byKey.set(key, item);
+    }
+  }
+
+  return [...byKey.values()].map(
+    ({ goodsId, _rawPrice, _currency, _priceSource, ...clean }) => clean
+  );
+}
+
+async function safeEvaluateDom(page, retries = 3) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await page.evaluate(() => {
+        const bodyText = document.body?.innerText || '';
+        const hasCaptcha = /captcha|verify|robot|security check/i.test(bodyText);
+
+        const ldScripts = [...document.querySelectorAll('script[type="application/ld+json"]')]
+          .map((s) => s.textContent || '')
+          .map((raw) => {
+            try {
+              return JSON.parse(raw);
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean);
+
+        return { hasCaptcha, ldScripts };
+      });
+    } catch (err) {
+      const msg = String(err?.message || '');
+      const isContextDestroyed = msg.includes('Execution context was destroyed');
+      if (!isContextDestroyed || attempt === retries) throw err;
+      console.log(`[worker] context destroyed, retrying evaluate (${attempt}/${retries})...`);
+      await page.waitForTimeout(1200);
+    }
+  }
+}
+
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    cacheSize: cache.size,
+    proxyConfigured: false,
+    priceMarkup: PRICE_MARKUP,
+    rate: RATE,
+    roundTo: ROUND_TO,
+    totalRoundTo: TOTAL_ROUND_TO
   });
+});
+
+app.post('/scrape', async (req, res) => {
+  if (WORKER_TOKEN) {
+    const token = String(req.headers['x-worker-token'] || '').trim();
+    if (token !== WORKER_TOKEN) {
+      return res.status(401).json({ success: false, error: 'Unauthorized worker token' });
+    }
+  }
+
+  const url = String(req.body?.url || '').trim();
+  console.log('[worker] received:', url || '(empty)');
+  if (!url) return res.status(400).json({ success: false, error: 'Missing url' });
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return res.status(400).json({ success: false, error: 'Invalid url' });
+  }
+
+  if (
+    !/^https?:$/.test(parsedUrl.protocol) ||
+    !/shein\.com|onelink\.shein\.com|shein\.top/i.test(parsedUrl.hostname)
+  ) {
+    return res.status(400).json({ success: false, error: 'URL must be a valid SHEIN link' });
+  }
+
+  const cached = getCached(url);
+  if (cached) {
+    console.log('[worker] cache hit:', { count: cached.items?.length || 0, totalUsd: cached.totalUsd });
+    return res.json({ ...cached, cached: true });
+  }
+
+  let context;
+  const startedAt = Date.now();
 
   try {
-    const context = await browser.newContext({
-      ...devices['iPhone 13'],
+    const browser = await getBrowser();
+    context = await browser.newContext({
       locale: 'ar-KW',
       timezoneId: 'Asia/Kuwait',
+      extraHTTPHeaders: {
+        'Accept-Language': 'ar-KW,ar;q=0.9,en-US;q=0.8,en;q=0.7'
+      },
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
     });
 
     await context.addCookies([
-      { name: 'siteUID', value: 'ar', domain: '.shein.com', path: '/' },
       { name: 'currency', value: 'USD', domain: '.shein.com', path: '/' },
       { name: 'country', value: 'KW', domain: '.shein.com', path: '/' },
+      { name: 'site_uid', value: 'kw', domain: '.shein.com', path: '/' },
+      { name: 'lang', value: 'ar', domain: '.shein.com', path: '/' }
     ]);
 
     const page = await context.newPage();
-    page.setDefaultTimeout(DEFAULT_TIMEOUT);
+    page.setDefaultTimeout(35000);
 
-    await page.goto(sharedLink, {
-      waitUntil: 'domcontentloaded',
-      timeout: DEFAULT_TIMEOUT,
+    const cartJsonCandidates = [];
+    const fallbackJsonCandidates = [];
+    const apiUrls = [];
+
+    await page.route('**/*', (route) => {
+      const type = route.request().resourceType();
+      if (type === 'media' || type === 'font' || type === 'stylesheet') {
+        return route.abort();
+      }
+      return route.continue();
     });
-    await page.waitForTimeout(2500);
 
-    const resolvedUrl = page.url();
-    const groupId = extractGroupId(resolvedUrl) || extractGroupId(sharedLink);
-    const cartUrl = buildMobileCartUrl(groupId, resolvedUrl);
+    page.on('response', async (response) => {
+      const reqUrl = response.url();
+      const contentType = response.headers()['content-type'] || '';
+      const isCartApi = /cart\/share|share_cart|share\/detail|group_detail/i.test(reqUrl);
+      const isInterestingUrl = /appjump|share|cart|group|goods/i.test(reqUrl);
 
-    if (page.url() !== cartUrl) {
-      await page.goto(cartUrl, {
-        waitUntil: 'networkidle',
-        timeout: DEFAULT_TIMEOUT,
-      });
-      await page.waitForTimeout(2500);
+      if (!contentType.includes('application/json') && !isInterestingUrl) return;
+      if (apiUrls.length < 25) apiUrls.push(`${response.status()} ${reqUrl.slice(0, 120)}`);
+
+      if (response.status() !== 200) return;
+
+      try {
+        const json = await response.json();
+        if (isCartApi) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, 'cart_share', true);
+        } else if (/share|cart/i.test(reqUrl)) {
+          collectCartItemsFromJson(json, cartJsonCandidates, 0, reqUrl, false);
+        } else {
+          collectCartItemsFromJson(json, fallbackJsonCandidates, 0, reqUrl, false);
+        }
+      } catch {
+        // تجاهل الاستجابات غير القابلة للتحليل كـ JSON
+      }
+    });
+
+    console.log('[worker] navigating (KW/USD)...');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page
+      .waitForFunction(() => location.href.includes('/cart/share/landing'), { timeout: 20000 })
+      .catch(() => {});
+
+    const groupId = extractGroupIdFromUrl(page.url()) || extractGroupIdFromUrl(url);
+    if (groupId) {
+      const kwUrl = buildKwCartUrl(groupId);
+      if (page.url() !== kwUrl) {
+        await page.goto(kwUrl, { waitUntil: 'domcontentloaded' });
+      }
     }
 
-    const rawItems = await page.evaluate(() => {
-      const results = [];
-      const cards = Array.from(
-        document.querySelectorAll(
-          '[class*="goods"], [class*="cart-item"], [class*="share-item"], [class*="item"]'
-        )
-      );
+    await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(7000);
 
-      for (const el of cards) {
-        const text = (el.innerText || '').trim();
-        if (!text) continue;
+    const domData = await safeEvaluateDom(page);
 
-        const priceMatches = text.match(/(?:US\$|\$)\s*(\d+(?:\.\d+)?)/gi);
-        if (!priceMatches || priceMatches.length === 0) continue;
+    const domItems = [];
+    for (const ld of domData.ldScripts) {
+      collectCartItemsFromJson(ld, domItems, 0, 'ld_json', true);
+    }
 
-        const numericPrices = priceMatches
-          .map((p) => {
-            const m = p.match(/(\d+(?:\.\d+)?)/);
-            return m ? Number(m[1]) : null;
-          })
-          .filter((n) => n !== null && n > 0);
+    const rawPool = cartJsonCandidates.length
+      ? cartJsonCandidates
+      : [...domItems, ...fallbackJsonCandidates];
 
-        if (numericPrices.length === 0) continue;
+    console.log(
+      '[worker] raw prices debug:',
+      rawPool.slice(0, 10).map((x) => ({
+        name: x.name.slice(0, 28),
+        raw: x._rawPrice,
+        cur: x._currency,
+        src: x._priceSource,
+        usd: x.priceUsd
+      }))
+    );
 
-        const usd = Math.min(...numericPrices);
-        const usdBefore =
-          numericPrices.length > 1 ? Math.max(...numericPrices) : null;
+    const baseItems = dedupeItems(rawPool);
+    const elapsedMs = Date.now() - startedAt;
 
-        const img = el.querySelector('img');
-        const link = el.querySelector('a[href*="item-p-"], a[href*="-p-"]');
-        const href = link ? link.getAttribute('href') || '' : '';
-        const idMatch = href.match(/-p-(\d+)\.html/);
-
-        const qtyMatch = text.match(/(?:x|×|الكمية[:\s]*)\s*(\d+)/i);
-        const qty = qtyMatch ? Math.max(1, Number(qtyMatch[1])) : 1;
-
-        const lines = text
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean);
-
-        results.push({
-          id: idMatch ? idMatch[1] : null,
-          sku: null,
-          name: (lines[0] || 'قطعة SHEIN').slice(0, 180),
-          attr: '',
-          image: img
-            ? img.getAttribute('src') || img.getAttribute('data-src') || null
-            : null,
-          url: idMatch
-            ? `https://m.shein.com/ar/item-p-${idMatch[1]}.html`
-            : href || null,
-          usd,
-          usdBefore,
-          qty,
-          available: true,
-        });
-      }
-
-      const seen = new Set();
-      return results.filter((item) => {
-        const key = `${item.id || item.name}_${item.usd}_${item.qty}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
+    if (!baseItems.length) {
+      console.log('[worker] no items:', {
+        elapsedMs,
+        captcha: domData.hasCaptcha,
+        resolvedUrl: page.url(),
+        apiUrls
       });
+
+      return res.status(422).json({
+        success: false,
+        code: 'SHEIN_PROTECTED',
+        captchaDetected: domData.hasCaptcha,
+        resolvedUrl: page.url(),
+        error: 'تعذر استخراج القطع تلقائياً من صفحة مشاركة السلة. يرجى المحاولة مرة أخرى.'
+      });
+    }
+
+    const items = baseItems.map((item) => {
+      const priceUsd = Number((item.priceUsd * PRICE_MARKUP).toFixed(2));
+      const iqd = roundUpTo(priceUsd * RATE, ROUND_TO);
+      return { ...item, priceUsd, iqd };
     });
 
-    const pricing = calculatePricing(rawItems);
+    const totalUsd = Number(
+      items.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0).toFixed(2)
+    );
+    const totalIqd = roundUpTo(totalUsd * RATE, TOTAL_ROUND_TO);
 
-    return {
-      store: 'noor-al-shams',
-      createdAt: new Date().toISOString(),
-      groupId,
-      cartUrl,
-      sharedLink,
-      ...pricing,
+    const payload = {
+      success: true,
+      groupId: groupId || null,
+      resolvedUrl: page.url(),
+      totalUsd,
+      totalIqd,
+      exchangeRate: RATE,
+      roundTo: ROUND_TO,
+      totalRoundTo: TOTAL_ROUND_TO,
+      markup: PRICE_MARKUP,
+      items
     };
-  } finally {
-    await browser.close();
-  }
-}
-
-if (require.main === module) {
-  const testUrl = process.argv[2];
-  if (!testUrl) {
-    console.error('Usage: node worker.js "<SHEIN_CART_URL>"');
-    process.exit(1);
-  }
-
-  scrapeSheinCart(testUrl)
-    .then((result) => console.log(JSON.stringify(result, null, 2)))
-    .catch((err) => {
-      console.error('Error:', err.message);
-      process.exit(1);
+    console.log('[worker] success:', { elapsedMs, count: items.length, totalUsd, totalIqd, markup: PRICE_MARKUP });
+    setCached(url, payload);
+    return res.json(payload);
+  } catch (err) {
+    const elapsedMs = Date.now() - startedAt;
+    console.error('[worker error]', { elapsedMs, message: err?.message || String(err) });
+    return res.status(502).json({
+      success: false,
+      code: 'WORKER_FAILED',
+      error: 'فشل تشغيل جلسة المتصفح لجلب السلة.'
     });
-}
+  } finally {
+    if (context) await context.close().catch(() => {});
+  }
+});
 
-module.exports = {
-  scrapeSheinCart,
-  extractSheinUrl,
-  extractGroupId,
-  buildMobileCartUrl,
-  calculatePricing,
-};
+app.listen(PORT, () => {
+  console.log(`Playwright worker running on http://localhost:${PORT} (markup=${PRICE_MARKUP})`);
+});
