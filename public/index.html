@@ -860,18 +860,19 @@
         </div>
     </div>
 
-    <!-- Order Sheet Modal -->
-    <div id="orderSheetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
+    <!-- Order Sheet Modal (Liquid Glass Purple Christmas Theme) -->
+    <div id="orderSheetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
         <div class="modal-panel w-full max-w-md my-auto space-y-3">
-            <div id="orderSheetPrintable" class="bg-white text-slate-900 rounded-3xl overflow-hidden shadow-2xl border border-slate-200">
-                <div class="px-5 pt-5 pb-4 flex items-start justify-between border-b border-slate-200">
+            <div id="orderSheetPrintable" class="liquid-card rounded-[28px] overflow-hidden border border-purple-300/35 shadow-[0_24px_60px_rgba(88,28,135,0.55)]"
+                 style="background: linear-gradient(155deg, rgba(88, 28, 135, 0.55), rgba(20, 11, 44, 0.94));">
+                <div class="px-5 pt-5 pb-4 flex items-start justify-between border-b border-purple-200/20">
                     <div>
-                        <p class="text-xs font-bold text-slate-500">تفاصيل السلة</p>
-                        <p id="sheetOrderCode" class="text-lg font-extrabold text-slate-900 tracking-tight">Q-000000000</p>
-                        <p id="sheetDateTime" class="text-xs text-slate-500 mt-0.5"></p>
+                        <p class="text-xs font-bold text-purple-200/80">تفاصيل السلة</p>
+                        <p id="sheetOrderCode" class="text-lg font-extrabold text-white tracking-tight">Q-000000000</p>
+                        <p id="sheetDateTime" class="text-xs text-purple-200/70 mt-0.5"></p>
                     </div>
                     <div class="text-left">
-                        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-950 text-white font-extrabold text-xs">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/12 border border-purple-200/25 text-white font-extrabold text-xs">
                             <i class="fa-solid fa-bag-shopping text-amber-300"></i>
                             <span>Noor Al-Shams</span>
                         </div>
@@ -879,41 +880,48 @@
                 </div>
 
                 <div class="p-4 space-y-4">
-                    <div class="rounded-2xl bg-blue-700 text-white p-4 space-y-3">
+                    <div class="rounded-2xl border border-purple-300/35 text-white p-4 space-y-3 shadow-inner"
+                         style="background: linear-gradient(135deg, rgba(147, 51, 234, 0.65), rgba(79, 70, 229, 0.55), rgba(219, 39, 119, 0.35));">
                         <div class="flex items-start justify-between">
                             <div>
-                                <p class="text-xs text-blue-100">السعر الكلي</p>
-                                <p id="sheetTotalIqd" class="text-3xl font-extrabold">0 د.ع</p>
+                                <p class="text-xs text-purple-100/85">السعر الكلي</p>
+                                <p id="sheetTotalIqd" class="text-3xl font-extrabold text-white">0 د.ع</p>
                             </div>
-                            <div class="text-left text-xs text-blue-100">
-                                <p id="sheetTotalUsd">$0.00</p>
+                            <div class="text-left text-xs text-purple-100/90">
+                                <p id="sheetTotalUsd" class="font-bold text-sky-200">$0.00</p>
                                 <p id="sheetDeliveryNote">شامل توصيل 5,000 د.ع</p>
                             </div>
                         </div>
-                        <p class="text-[11px] text-blue-100/90">الشحن مجاني بالكامل • بدون عمولات إضافية</p>
+                        <p class="text-[11px] text-emerald-200/95 font-bold">الشحن مجاني بالكامل • بدون عمولات إضافية</p>
                         <div class="grid grid-cols-4 gap-2 pt-2 border-t border-white/20 text-center">
                             <div>
-                                <p class="text-[10px] text-blue-100">عدد القطع</p>
+                                <p class="text-[10px] text-purple-100/80">عدد القطع</p>
                                 <p id="sheetTotalQty" class="font-extrabold text-sm">0</p>
                             </div>
                             <div>
-                                <p class="text-[10px] text-blue-100">المنتجات</p>
+                                <p class="text-[10px] text-purple-100/80">المنتجات</p>
                                 <p id="sheetProductsCount" class="font-extrabold text-sm">0</p>
                             </div>
                             <div>
-                                <p class="text-[10px] text-blue-100">قطع مكررة</p>
-                                <p id="sheetRepeatedCount" class="font-extrabold text-sm">0</p>
+                                <p class="text-[10px] text-purple-100/80">قطع مكررة</p>
+                                <p id="sheetRepeatedCount" class="font-extrabold text-sm text-rose-200">0</p>
                             </div>
                             <div>
-                                <p class="text-[10px] text-blue-100">سعر الصرف</p>
+                                <p class="text-[10px] text-purple-100/80">سعر الصرف</p>
                                 <p id="sheetRate" class="font-extrabold text-sm">1,450</p>
                             </div>
                         </div>
                     </div>
 
-                    <div id="sheetItemsList" class="space-y-2.5"></div>
+                    <div id="sheetItemsList" class="space-y-2.5 max-h-[42vh] overflow-y-auto pl-0.5"></div>
                 </div>
             </div>
+
+            <button type="button" id="confirmWhatsAppBtn" onclick="confirmAndSendWhatsApp()"
+                class="liquid-btn w-full py-3.5 rounded-2xl bg-gradient-to-l from-emerald-500/85 to-teal-500/80 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg">
+                <i class="fa-brands fa-whatsapp text-xl"></i>
+                تأكيد الإرسال إلى واتساب
+            </button>
 
             <div class="grid grid-cols-3 gap-2">
                 <button type="button" onclick="exportOrderAsImage()" class="liquid-btn py-3 rounded-2xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5">
@@ -1774,22 +1782,22 @@
                 const lineIqd = unitIqd * qty;
                 const isRepeated = qty > 1;
                 return `
-                <div class="rounded-2xl border ${isRepeated ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50/70'} p-3 flex items-center gap-3">
+                <div class="rounded-2xl border ${isRepeated ? 'border-rose-400/50 bg-rose-500/15' : 'border-purple-200/20 bg-purple-950/55'} p-3 flex items-center gap-3">
                     ${item.image
-                        ? `<img src="${item.image}" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200">`
-                        : `<div class="w-14 h-14 rounded-xl bg-slate-200 flex items-center justify-center shrink-0 text-slate-500"><i class="fa-solid fa-gift"></i></div>`}
+                        ? `<img src="${item.image}" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-white/20">`
+                        : `<div class="w-14 h-14 rounded-xl bg-white/10 flex items-center justify-center shrink-0 text-amber-300"><i class="fa-solid fa-gift"></i></div>`}
                     <div class="min-w-0 flex-1">
-                        <p class="text-xs font-extrabold text-slate-900 line-clamp-2">${i + 1}. ${item.name || 'منتج من شي إن'}</p>
-                        ${item.variant ? `<p class="text-[11px] text-slate-500 truncate">${item.variant}</p>` : ''}
+                        <p class="text-xs font-extrabold text-white line-clamp-2">${i + 1}. ${item.name || 'منتج من شي إن'}</p>
+                        ${item.variant ? `<p class="text-[11px] text-purple-200/75 truncate">${item.variant}</p>` : ''}
                         <div class="flex flex-wrap items-center gap-2 mt-1">
                             ${isRepeated
-                                ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">× ${qty} • مكرر</span>`
-                                : `<span class="text-[11px] font-bold text-slate-600">× ${qty}</span>`}
-                            <span class="text-[11px] text-slate-600">${formatNum(unitIqd)} د.ع للقطعة</span>
+                                ? `<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">× ${qty} • مكرر</span>`
+                                : `<span class="text-[11px] font-bold text-purple-200/80">× ${qty}</span>`}
+                            <span class="text-[11px] text-purple-200/75">${formatNum(unitIqd)} د.ع للقطعة</span>
                         </div>
                     </div>
                     <div class="text-left shrink-0">
-                        <p class="text-xs font-extrabold text-slate-900">${formatNum(lineIqd)} د.ع</p>
+                        <p class="text-xs font-extrabold text-emerald-300">${formatNum(lineIqd)} د.ع</p>
                     </div>
                 </div>`;
             }).join('');
@@ -1882,6 +1890,54 @@
             saveCustomerInfo();
         });
 
+        let pendingWhatsAppPayload = null;
+
+        async function confirmAndSendWhatsApp() {
+            if (!lastOrderSnapshot) return;
+            const snapshot = lastOrderSnapshot;
+            const btn = document.getElementById('confirmWhatsAppBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75');
+            }
+            try {
+                const orderUrl = await createOrderLink(snapshot);
+                const { fullName, instaUser, phoneMain, phoneBackup, governorate, area, landmark, notes } = snapshot.customer;
+                const message = [
+                    'السلام عليكم، أريد تثبيت هذه السلة',
+                    '',
+                    'معلومات التوصيل:',
+                    `• الاسم: ${fullName}`,
+                    `• الهاتف: ${phoneMain}`,
+                    phoneBackup ? `• هاتف احتياطي: ${phoneBackup}` : null,
+                    instaUser ? `• انستغرام: \u200e${instaUser.startsWith('@') ? instaUser : `@${instaUser}`}` : null,
+                    `• المحافظة: ${governorate}`,
+                    `• المنطقة: ${area}`,
+                    landmark ? `• أقرب نقطة دالة: ${landmark}` : null,
+                    notes ? `• ملاحظة: ${notes}` : null,
+                    '',
+                    `تفاصيل السلة (${snapshot.code}):`,
+                    `• السعر الكلي: ${formatNum(snapshot.totalIqd)} د.ع (الشحن مجاني)`,
+                    `• السعر بالدولار: \u200e$${snapshot.totalUsd.toFixed(2)}`,
+                    `• عدد القطع الكلي: ${snapshot.totalQty}`,
+                    `• عدد المنتجات: ${snapshot.productsCount}`,
+                    `• القطع المكررة: ${snapshot.repeatedCount}`,
+                    '',
+                    `سعر الصرف: 1 دولار = ${formatNum(snapshot.exchangeRate)} دينار`,
+                    '',
+                    snapshot.cartLink ? `رابط السلة: ${snapshot.cartLink}` : null,
+                    `رابط الطلب: ${orderUrl}`
+                ].filter(Boolean).join('\n');
+
+                window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-75');
+                }
+            }
+        }
+
         async function sendWhatsAppOrder(e) {
             e.preventDefault();
             if (!validatePhoneFields()) return;
@@ -1920,38 +1976,9 @@
                 cartLink
             };
             lastOrderSnapshot = snapshot;
+            pendingWhatsAppPayload = snapshot;
             renderOrderSheet(snapshot);
             openModal('orderSheetModal');
-
-            const orderUrl = await createOrderLink(snapshot);
-
-            const message = [
-                'السلام عليكم، أريد تثبيت هذه السلة',
-                '',
-                'معلومات التوصيل:',
-                `• الاسم: ${fullName}`,
-                `• الهاتف: ${phoneMain}`,
-                phoneBackup ? `• هاتف احتياطي: ${phoneBackup}` : null,
-                instaUser ? `• انستغرام: \u200e${instaUser.startsWith('@') ? instaUser : `@${instaUser}`}` : null,
-                `• المحافظة: ${governorate}`,
-                `• المنطقة: ${area}`,
-                landmark ? `• أقرب نقطة دالة: ${landmark}` : null,
-                notes ? `• ملاحظة: ${notes}` : null,
-                '',
-                `تفاصيل السلة (${orderCode}):`,
-                `• السعر الكلي: ${formatNum(totalIqd)} د.ع (الشحن مجاني)`,
-                `• السعر بالدولار: \u200e$${totalUsd.toFixed(2)}`,
-                `• عدد القطع الكلي: ${totalQty}`,
-                `• عدد المنتجات: ${productsCount}`,
-                `• القطع المكررة: ${repeatedCount}`,
-                '',
-                `سعر الصرف: 1 دولار = ${formatNum(rate)} دينار`,
-                '',
-                cartLink ? `رابط السلة: ${cartLink}` : null,
-                `رابط الطلب: ${orderUrl}`
-            ].filter(Boolean).join('\n');
-
-            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
         }
 
         const INFO_POPUPS = {
