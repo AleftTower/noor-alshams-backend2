@@ -774,11 +774,13 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-purple-100 mb-1">رقم الهاتف *</label>
-                                <input id="phoneMain" type="tel" required dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                                <input id="phoneMain" type="tel" required dir="ltr" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                                <p id="phoneMainError" class="hidden text-xs font-bold text-rose-400 mt-1">ضيف الصفر مع رقمك</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-purple-100 mb-1">رقم هاتف احتياطي (اختياري)</label>
-                                <input id="phoneBackup" type="tel" dir="ltr" pattern="07[0-9]{9}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                                <input id="phoneBackup" type="tel" dir="ltr" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" placeholder="07xxxxxxxxx" class="liquid-input w-full px-3.5 py-3 rounded-2xl text-sm text-left">
+                                <p id="phoneBackupError" class="hidden text-xs font-bold text-rose-400 mt-1">ضيف الصفر مع رقمك</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-purple-100 mb-1">المحافظة *</label>
@@ -1818,8 +1820,71 @@
             return `${apiBaseUrl}/s/${encodeURIComponent(order.code)}`;
         }
 
+        function sanitizePhoneInput(el, errId) {
+            if (!el) return;
+            el.value = el.value.replace(/[^0-9]/g, '').slice(0, 11);
+            const errEl = document.getElementById(errId);
+            if (errEl && !errEl.classList.contains('hidden')) {
+                if (el.value.length === 0 || el.value.length === 11) {
+                    errEl.classList.add('hidden');
+                    el.classList.remove('border-rose-500');
+                }
+            }
+        }
+
+        function validatePhoneFields() {
+            const mainEl = document.getElementById('phoneMain');
+            const backupEl = document.getElementById('phoneBackup');
+            const mainErr = document.getElementById('phoneMainError');
+            const backupErr = document.getElementById('phoneBackupError');
+
+            const mainDigits = (mainEl?.value || '').replace(/[^0-9]/g, '');
+            const backupDigits = (backupEl?.value || '').replace(/[^0-9]/g, '');
+
+            let ok = true;
+
+            if (mainDigits.length === 10) {
+                mainErr?.classList.remove('hidden');
+                mainEl?.classList.add('border-rose-500');
+                ok = false;
+            } else if (mainDigits.length !== 11) {
+                if (mainErr) mainErr.textContent = 'اكتب رقم الهاتف 11 رقم مع الصفر';
+                mainErr?.classList.remove('hidden');
+                mainEl?.classList.add('border-rose-500');
+                ok = false;
+            } else {
+                mainErr?.classList.add('hidden');
+                mainEl?.classList.remove('border-rose-500');
+            }
+
+            if (backupDigits.length > 0 && backupDigits.length !== 11) {
+                if (backupErr) backupErr.textContent = backupDigits.length === 10 ? 'ضيف الصفر مع رقمك' : 'اكتب الرقم الاحتياطي 11 رقم مع الصفر';
+                backupErr?.classList.remove('hidden');
+                backupEl?.classList.add('border-rose-500');
+                ok = false;
+            } else {
+                backupErr?.classList.add('hidden');
+                backupEl?.classList.remove('border-rose-500');
+            }
+
+            if (!ok) {
+                (mainDigits.length !== 11 ? mainEl : backupEl)?.focus();
+            }
+            return ok;
+        }
+
+        document.getElementById('phoneMain')?.addEventListener('input', (e) => {
+            sanitizePhoneInput(e.target, 'phoneMainError');
+            saveCustomerInfo();
+        });
+        document.getElementById('phoneBackup')?.addEventListener('input', (e) => {
+            sanitizePhoneInput(e.target, 'phoneBackupError');
+            saveCustomerInfo();
+        });
+
         async function sendWhatsAppOrder(e) {
             e.preventDefault();
+            if (!validatePhoneFields()) return;
             saveCustomerInfo();
             const fullName = document.getElementById('fullName').value.trim();
             const instaUser = document.getElementById('instaUser').value.trim();
