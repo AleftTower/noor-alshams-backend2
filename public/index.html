@@ -550,13 +550,7 @@
                     </div>
 
                     <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
-                            <button type="button" onclick="openInfoPopup('basket')" class="pulse-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full liquid-btn text-[11px] font-extrabold text-purple-100 cursor-pointer">
-                                <i class="fa-solid fa-bag-shopping text-fuchsia-300"></i>
-                                <span>سعرنا 1 سلة</span>
-                            </button>
-                        </div>
+                        <label for="cartUrlInput" class="block text-xs sm:text-sm font-bold text-purple-100">رابط مشاركة سلة شي إن</label>
                         <div class="flex flex-col sm:flex-row gap-2.5">
                             <input id="cartUrlInput" type="text" dir="ltr" placeholder="https://onelink.shein.com/..."
                                 onpaste="handleAutoPaste(event)"
@@ -1359,46 +1353,47 @@
             el.addEventListener('change', saveCustomerInfo);
         });
 
-        let grandCounterRaf = null;
+        const counterState = {};
         let displayedGrandTotal = 0;
+        let displayedSubtotalUsd = 0;
 
-        function animateGrandTotalSmooth(targetTotal, direction = 1) {
-            const el = document.getElementById('grandTotalIqd');
+        function animateNumberSmooth(key, el, startVal, targetVal, formatter, withColor = true) {
             if (!el) return;
-
-            cancelAnimationFrame(grandCounterRaf);
-            const startVal = Number.isFinite(displayedGrandTotal) ? displayedGrandTotal : targetTotal;
-            const diff = targetTotal - startVal;
-            if (diff === 0) {
-                el.textContent = formatNum(targetTotal);
+            if (counterState[key]) cancelAnimationFrame(counterState[key]);
+            const diff = targetVal - startVal;
+            if (Math.abs(diff) < 0.0001) {
+                el.textContent = formatter(targetVal);
                 return;
             }
 
-            el.classList.remove('price-bump-up', 'price-bump-down', 'price-tick-up', 'price-tick-down');
-            el.classList.add(diff > 0 ? 'price-tick-up' : 'price-tick-down');
+            if (withColor) {
+                el.classList.remove('price-bump-up', 'price-bump-down', 'price-tick-up', 'price-tick-down');
+                el.classList.add(diff > 0 ? 'price-tick-up' : 'price-tick-down');
+            }
 
-            const duration = Math.min(460, Math.max(180, Math.abs(diff) / 45));
+            const absRef = Math.max(Math.abs(diff), 1);
+            const duration = Math.min(460, Math.max(190, Math.log10(absRef + 1) * 140));
             const startTime = performance.now();
 
             function step(now) {
                 const progress = Math.min(1, (now - startTime) / duration);
                 const eased = 1 - Math.pow(1 - progress, 3);
-                const current = Math.round(startVal + diff * eased);
-                displayedGrandTotal = current;
-                el.textContent = formatNum(current);
+                const current = startVal + diff * eased;
+                el.textContent = formatter(current);
 
                 if (progress < 1) {
-                    grandCounterRaf = requestAnimationFrame(step);
+                    counterState[key] = requestAnimationFrame(step);
                 } else {
-                    displayedGrandTotal = targetTotal;
-                    el.textContent = formatNum(targetTotal);
-                    setTimeout(() => {
-                        el.classList.remove('price-tick-up', 'price-tick-down');
-                    }, 260);
+                    el.textContent = formatter(targetVal);
+                    if (withColor) {
+                        setTimeout(() => {
+                            el.classList.remove('price-tick-up', 'price-tick-down');
+                        }, 260);
+                    }
                 }
             }
 
-            grandCounterRaf = requestAnimationFrame(step);
+            counterState[key] = requestAnimationFrame(step);
         }
 
         function triggerBump(el, direction) {
@@ -1420,23 +1415,34 @@
 
         function recalcFromItems(animateDir = 0) {
             const rate = currentCart.exchangeRate || DEFAULT_RATE;
-            const totalUsd = currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0);
+            const totalUsd = Number(currentCart.items.reduce((s, i) => s + (Number(i.priceUsd) || 0) * (Number(i.quantity) || 1), 0).toFixed(2));
             const totalItems = currentCart.items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
             const grandTotal = totalItems > 0 ? Math.round(totalUsd * rate) + DELIVERY_FEE_IQD : 0;
 
-            currentCart.totalUsd = Number(totalUsd.toFixed(2));
-            document.getElementById('subtotalUsd').textContent = `بالدولار $${currentCart.totalUsd.toFixed(2)}`;
+            currentCart.totalUsd = totalUsd;
             document.getElementById('itemCountText').textContent = totalItems;
             document.getElementById('cartSectionCount').textContent = totalItems;
             document.getElementById('cartTopCount').textContent = `${totalItems} قطعة`;
 
             const grandEl = document.getElementById('grandTotalIqd');
+            const usdEl = document.getElementById('subtotalUsd');
+
             if (animateDir === 0 || lastGrandTotal === 0) {
-                cancelAnimationFrame(grandCounterRaf);
+                if (counterState.grand) cancelAnimationFrame(counterState.grand);
+                if (counterState.subtotalUsd) cancelAnimationFrame(counterState.subtotalUsd);
                 displayedGrandTotal = grandTotal;
+                displayedSubtotalUsd = totalUsd;
                 grandEl.textContent = formatNum(grandTotal);
-            } else if (grandTotal !== lastGrandTotal) {
-                animateGrandTotalSmooth(grandTotal, grandTotal > lastGrandTotal ? 1 : -1);
+                usdEl.textContent = `بالدولار $${totalUsd.toFixed(2)}`;
+            } else {
+                if (grandTotal !== lastGrandTotal) {
+                    animateNumberSmooth('grand', grandEl, displayedGrandTotal, grandTotal, (v) => formatNum(Math.round(v)), true);
+                    displayedGrandTotal = grandTotal;
+                }
+                if (totalUsd !== displayedSubtotalUsd) {
+                    animateNumberSmooth('subtotalUsd', usdEl, displayedSubtotalUsd, totalUsd, (v) => `بالدولار $${v.toFixed(2)}`, false);
+                    displayedSubtotalUsd = totalUsd;
+                }
             }
             lastGrandTotal = grandTotal;
         }
@@ -1444,7 +1450,8 @@
         function changeItemQty(index, delta) {
             const item = currentCart.items[index];
             if (!item) return;
-            const nextQty = (Number(item.quantity) || 1) + delta;
+            const prevQty = Number(item.quantity) || 1;
+            const nextQty = prevQty + delta;
             if (nextQty <= 0) {
                 currentCart.items.splice(index, 1);
                 renderCartItems();
@@ -1461,14 +1468,18 @@
                 triggerBump(qtyEl, delta);
             }
 
+            const rate = currentCart.exchangeRate || DEFAULT_RATE;
+            const unitUsd = Number(item.priceUsd) || 0;
+            const prevIqd = Math.round(unitUsd * prevQty * rate);
+            const nextIqd = Math.round(unitUsd * nextQty * rate);
             const priceEl = document.getElementById(`item-price-${index}`);
             if (priceEl) {
-                const rate = currentCart.exchangeRate || DEFAULT_RATE;
-                const lineIqd = Math.round((Number(item.priceUsd) || 0) * nextQty * rate);
-                priceEl.textContent = `${formatNum(lineIqd)} د.ع`;
-                priceEl.classList.remove('price-bump-up', 'price-bump-down');
-                void priceEl.offsetWidth;
-                priceEl.classList.add(delta > 0 ? 'price-bump-up' : 'price-bump-down');
+                animateNumberSmooth(`item-iqd-${index}`, priceEl, prevIqd, nextIqd, (v) => `${formatNum(Math.round(v))} د.ع`, true);
+            }
+
+            const usdEl = document.getElementById(`item-usd-${index}`);
+            if (usdEl) {
+                animateNumberSmooth(`item-usd-${index}`, usdEl, unitUsd * prevQty, unitUsd * nextQty, (v) => `$${v.toFixed(2)}`, false);
             }
         }
 
@@ -1493,7 +1504,7 @@
                         ${variantText}
                         <p class="text-sm text-emerald-300 font-extrabold mt-1">
                             <span id="item-price-${idx}" class="price-anim">${formatNum(lineIqd)} د.ع</span>
-                            <span class="text-[11px] text-purple-200/75 font-semibold">($${(unitUsd * qty).toFixed(2)})</span>
+                            <span class="text-[11px] text-purple-200/75 font-semibold">(<span id="item-usd-${idx}">$${(unitUsd * qty).toFixed(2)}</span>)</span>
                         </p>
                     </div>
                     <div class="flex items-center gap-1.5 bg-white/10 rounded-2xl px-2 py-1.5 border border-white/15 shrink-0">
@@ -1509,6 +1520,7 @@
             currentCart = { id: null, title: '', url: '', items: [], totalUsd: 0, exchangeRate: DEFAULT_RATE };
             lastGrandTotal = 0;
             displayedGrandTotal = 0;
+            displayedSubtotalUsd = 0;
             document.getElementById('cartUrlInput').value = '';
             document.getElementById('manualFallbackBox').classList.add('hidden');
             document.getElementById('calcFeedback').classList.add('hidden');
